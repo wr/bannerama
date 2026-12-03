@@ -8,6 +8,9 @@
 #   BANNERAMA_VERSION    the version people see (default 0.1)
 #   BANNERAMA_BUILD      the build number (default 1)
 #   BANNERAMA_UNIVERSAL  set to 1 to build for both Apple silicon and Intel Macs
+#   BANNERAMA_UPDATES    set to 1 to turn the updater on: the app then checks the appcast (the
+#                        list of releases) for a newer version. Off by default, so a build
+#                        made here is never offered the released app in its place.
 set -e
 cd "$(dirname "$0")/.."
 version="${BANNERAMA_VERSION:-0.1}"
@@ -24,6 +27,16 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin/Bannerama" "$app/Contents/MacOS/Bannerama"
 cp Fonts/apple.json "$app/Contents/Resources/apple.json"
+# Sparkle, the updater. SwiftPM builds it next to the binary; the app looks in Contents/Frameworks.
+mkdir -p "$app/Contents/Frameworks"
+ditto "$bin/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
+updates=""
+if [ "${BANNERAMA_UPDATES:-}" = 1 ]; then
+    # SUPublicEDKey is the public half of the key Tools/release.sh signs each DMG with; Sparkle
+    # refuses an update that is not signed by it. The private half stays in the login keychain.
+    updates="    <key>SUFeedURL</key><string>https://raw.githubusercontent.com/wr/bannerama/gh-pages/appcast.xml</string>
+    <key>SUPublicEDKey</key><string>NUW/cpxaKEqfwn2Uca4Zz9n01EmxhN0RRwhdma8GIuM=</string>"
+fi
 xcrun actool Icon/Bannerama.icon --compile "$app/Contents/Resources" --app-icon Bannerama \
     --platform macosx --minimum-deployment-target 26.0 \
     --output-partial-info-plist .build/icon-info.plist --output-format human-readable-text >/dev/null
@@ -45,6 +58,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
     <key>NSHumanReadableCopyright</key><string>Copyright © 2026 Wells Riley. GPL-3.0-or-later.</string>
     <key>NSPrincipalClass</key><string>NSApplication</string>
     <key>NSHighResolutionCapable</key><true/>
+$updates
 </dict>
 </plist>
 PLIST
