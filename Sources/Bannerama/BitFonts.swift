@@ -1,5 +1,6 @@
 // The classic Mac bitmap fonts (Chicago, Geneva, New York, Monaco), read at launch from
-// Fonts/apple.json beside the package if it is there. They were decoded from Apple system disks:
+// Fonts/apple.json: the copy inside the app bundle, or the one in the package folder when run
+// with `swift run`. They were decoded from Apple system disks:
 // the fonts are Apple's.
 import Foundation
 
@@ -51,8 +52,10 @@ enum BitFonts {
     }
 
     private static func load() -> [(name: String, font: BitFont)] {
+        // An app bundle carries the file in its Resources; `swift run` reads it from the package folder.
         let package = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let url = ProcessInfo.processInfo.environment["BANNERAMA_FONTFILE"].map { URL(fileURLWithPath: $0) }
+            ?? Bundle.main.url(forResource: "apple", withExtension: "json")
             ?? package.appendingPathComponent("Fonts/apple.json")
         guard let data = try? Data(contentsOf: url),
               let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return [] }
