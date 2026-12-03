@@ -47,6 +47,7 @@ struct ContentView: View {
     @State private var anchor: Int?
     @State private var typing = false                   // the paper has the keyboard
     @State private var showPrint = env["BANNERAMA_PRINTPANEL"] != nil
+    @Environment(\.horizontalSizeClass) private var room
     @State private var printNext = false                // open the print screen once the sheet has gone
     @AppStorage("paper") private var choice = PaperChoice.fanfold
     @State private var sheet: (paper: CGSize, margin: CGFloat, name: String)?   // the sheets the last printer took
@@ -109,7 +110,8 @@ struct ContentView: View {
             PrintSheet(layout: layout, plan: plan(layout), choice: $choice, hasRoll: roll != nil || choice == .roll, canPrint: !banner.text.isEmpty) {
                 printNext = true; showPrint = false
             }
-            .presentationDetents([.medium, .large])
+            // a wide screen has room for the whole sheet; a half-height one there is a cramped glass card
+            .presentationDetents(room == .regular ? [.large] : [.medium, .large])
         }
         .onChange(of: banner, initial: true) { refresh() }
         .onChange(of: choice) {
