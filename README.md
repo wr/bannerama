@@ -1,0 +1,32 @@
+# Bannerama
+
+A banner maker for the Mac, in the spirit of the banner programs of the 1980s. Type one line
+straight onto the paper, put a picture at each end, and print it as a long strip.
+
+It is an early proof of concept.
+
+## What it prints on
+
+Pick a printer in the toolbar and the paper on screen follows it:
+
+- **Continuous fanfold**, such as an Apple ImageWriter II set up with a long custom page: one
+  strip, centred on whole sheets.
+- **Roll paper**, such as a receipt printer: one strip, shrunk to the roll's width.
+- **Cut sheets**, on any other printer: sideways pages to trim and tape end to end.
+
+A banner can be in colour, or in black and white, where each colour becomes its own black
+pattern and prints crisply on a one-colour printer.
+
+## Build and run
+
+Needs macOS 26 and Swift 6.
+
+```bash
+swift run Bannerama
+```
+
+## Fonts
+
+The font menu uses fonts that come with macOS. If a file named `Fonts/apple.json` sits beside
+the package, the app also offers the bitmap fonts in it. That file is not part of this
+repository.
