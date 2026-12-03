@@ -4,7 +4,7 @@ import SwiftUI
 import UIKit
 
 /// Tap the paper to type, tap twice for a word and three times for everything, hold for Paste and
-/// Copy. Drag to move the paper and pinch to zoom. A trackpad's scroll and a keyboard's arrows
+/// Copy. Swipe to slide the paper side to side and pinch to zoom. A trackpad's scroll and a keyboard's arrows
 /// work too.
 struct TypingSurface: UIViewRepresentable {
     let hasText: Bool
@@ -13,7 +13,8 @@ struct TypingSurface: UIViewRepresentable {
     let command: (String) -> Void              // an editing command by its AppKit name, as `Typing.perform` takes
     let tap: (CGPoint, Int) -> Bool            // where, and how many taps; true when the tap was on the paper
     let pinch: (CGFloat, CGPoint) -> Void      // multiply the zoom by this, about this point
-    let pan: (CGFloat, CGFloat) -> Void        // move the paper by this many points
+    let pan: (CGFloat, CGFloat) -> Bool        // move the paper by this many points; true when it is past an end
+    let rest: () -> Void                       // the paper was let go or stopped sliding
     let focus: (Bool) -> Void
 
     func makeUIView(context: Context) -> Surface { let v = Surface(); v.owner = self; return v }
@@ -144,24 +145,27 @@ struct TypingSurface: UIViewRepresentable {
             case .changed:
                 let t = g.translation(in: self)
                 g.setTranslation(.zero, in: self)
-                owner?.pan(t.x, t.y)
+                _ = owner?.pan(t.x, t.y)
             case .ended:
                 // let go while moving, and the paper slides on and slows down
                 speed = g.velocity(in: self)
-                guard hypot(speed.x, speed.y) > 120 else { return }
+                guard abs(speed.x) > 120 else { owner?.rest(); return }
                 let link = CADisplayLink(target: self, selector: #selector(slide))
                 link.add(to: .main, forMode: .common)
                 glide = link
+            case .cancelled, .failed:
+                owner?.rest()
             default: break
             }
         }
 
         @objc private func slide(_ link: CADisplayLink) {
             let dt = link.targetTimestamp - link.timestamp
-            owner?.pan(speed.x * dt, speed.y * dt)
-            let slow = pow(0.997, dt * 1000)
+            let past = owner?.pan(speed.x * dt, speed.y * dt) ?? false
+            // past an end it slows hard, then springs back: the bounce
+            let slow = pow(past ? 0.96 : 0.997, dt * 1000)
             speed = CGPoint(x: speed.x * slow, y: speed.y * slow)
-            if hypot(speed.x, speed.y) < 14 { stopGlide() }
+            if abs(speed.x) < (past ? 60 : 14) { stopGlide(); owner?.rest() }
         }
 
         private func stopGlide() { glide?.invalidate(); glide = nil }
