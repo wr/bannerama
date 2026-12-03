@@ -5,6 +5,14 @@ straight onto the paper, put a picture at each end, and print it as a long strip
 
 It is an early proof of concept.
 
+## Download
+
+**[Download Bannerama for Mac](https://github.com/wr/bannerama/releases/latest/download/Bannerama.dmg)**
+
+Needs macOS 26, on Apple silicon or Intel. Open the disk image and drag Bannerama to Applications.
+It keeps itself up to date. Every version is on the
+[releases page](https://github.com/wr/bannerama/releases).
+
 ## What it prints on
 
 Pick a printer in the toolbar and the paper on screen follows it:
