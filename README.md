@@ -25,6 +25,14 @@ Needs macOS 26 and Swift 6.
 swift run Bannerama
 ```
 
+That runs it with a plain icon. For a real app with its icon, build `.build/Bannerama.app`:
+
+```bash
+Tools/bundle.sh
+```
+
+The icon is `Icon/Bannerama.icon`, which opens in Apple's Icon Composer.
+
 ## Fonts
 
 The font menu leads with the classic Mac bitmap fonts: Chicago, Geneva, New York, Monaco,
