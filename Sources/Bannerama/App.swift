@@ -54,47 +54,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }
 
-// MARK: pictures of things, cached
-
-@MainActor var sampleCache: [String: NSImage] = [:]
-@MainActor func cached(_ key: String, _ make: () -> CGImage) -> NSImage {
-    if let i = sampleCache[key] { return i }
-    let cg = make()
-    let i = NSImage(cgImage: cg, size: NSSize(width: cg.width / 2, height: cg.height / 2))
-    sampleCache[key] = i
-    return i
-}
-
-struct Tile: View {
-    let image: NSImage?
-    let label: String
-    let selected: Bool
-    var size: CGFloat = 44
-    let action: () -> Void
-    var body: some View {
-        Button(action: action) {
-            Group {
-                if let image { Image(nsImage: image).resizable().interpolation(.none) }
-                else { Image(systemName: "nosign").font(.system(size: size * 0.4)).foregroundStyle(.secondary) }
-            }
-            .frame(width: size, height: size)
-            .background(Color(cgColor: Ink.paper))
-            .clipShape(RoundedRectangle(cornerRadius: min(9, size * 0.24), style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: min(9, size * 0.24), style: .continuous)
-                .strokeBorder(selected ? Color.accentColor : Color.primary.opacity(0.14), lineWidth: selected ? 2.5 : 1))
-        }
-        .buttonStyle(.plain)
-        .help(label)
-        .accessibilityLabel(label)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-}
-
 // MARK: the window
 
 struct ContentView: View {
     @State private var banner = { var b = Banner(mono: env["BANNERAMA_MONO"] != nil); if let t = env["BANNERAMA_TEXT"] { b.text = t }; return b }()
-    @State private var paper: NSImage?
+    @State private var paper: CGImage?
     @State private var layout = Layout(Banner())
     @State private var shape = PaperShape.fanfold(Layout(Banner()))   // the paper in the chosen printer
     @State private var facts = (paper: "", size: "")
@@ -221,8 +185,7 @@ struct ContentView: View {
         let d = describe(plan, L)
         facts = (d.paper, d.size)
         caret = min(caret, banner.text.count)
-        let cg = renderPaper(L, on: shape, ppi: 64)      // 8 pixels to a cell, so cell edges land on pixels
-        paper = NSImage(cgImage: cg, size: NSSize(width: cg.width / 2, height: cg.height / 2))
+        paper = renderPaper(L, on: shape, ppi: 64)       // 8 pixels to a cell, so cell edges land on pixels
     }
 
     /// Until one is chosen: the printer on this Mac that takes the banner as one long page, if any.
@@ -293,76 +256,24 @@ struct ContentView: View {
         else if x < edge { origin.x += edge - x }
     }
 
-    var selection: Range<Int>? {
-        guard let a = anchor, a != caret else { return nil }
-        return min(a, caret)..<max(a, caret)
+    var typed: Typing { Typing(text: banner.text, caret: caret, anchor: anchor) }
+    func take(_ t: Typing) {
+        anchor = t.anchor; caret = t.caret
+        if banner.text != t.text { banner.text = t.text }
     }
 
     func insert(_ s: String) {
-        var chars = Array(banner.text)
-        var at = min(caret, chars.count)
-        if let sel = selection { chars.removeSubrange(sel); at = sel.lowerBound }
-        let add = Array(s.filter { !$0.isNewline && $0 != "\t" }.prefix(max(0, 60 - chars.count)))
-        if add.isEmpty && selection == nil { NSSound.beep(); return }
-        anchor = nil
-        chars.insert(contentsOf: add, at: at)
-        caret = at + add.count
-        banner.text = String(chars)
+        var t = typed
+        if t.insert(s) { take(t) } else { NSSound.beep() }
     }
 
     func command(_ sel: Selector) {
-        var chars = Array(banner.text)
-        let n = chars.count
-        var name = NSStringFromSelector(sel)
-        let extend = name.hasSuffix("AndModifySelection:")
-        if extend { name = name.replacingOccurrences(of: "AndModifySelection:", with: ":") }
-        func wordStart(_ from: Int) -> Int {
-            var i = from
-            while i > 0, chars[i - 1] == " " { i -= 1 }
-            while i > 0, chars[i - 1] != " " { i -= 1 }
-            return i
-        }
-        func wordEnd(_ from: Int) -> Int {
-            var i = from
-            while i < n, chars[i] == " " { i += 1 }
-            while i < n, chars[i] != " " { i += 1 }
-            return i
-        }
-        func move(to i: Int) {
-            if extend { if anchor == nil { anchor = caret } } else { anchor = nil }
-            caret = max(0, min(n, i))
-        }
-        func delete(_ r: Range<Int>) {
-            guard !r.isEmpty else { return }
-            chars.removeSubrange(r); anchor = nil; caret = r.lowerBound; banner.text = String(chars)
-        }
-        switch name {
-        case "moveLeft:", "moveBackward:":
-            if let s = selection, !extend { move(to: s.lowerBound) } else { move(to: caret - 1) }
-        case "moveRight:", "moveForward:":
-            if let s = selection, !extend { move(to: s.upperBound) } else { move(to: caret + 1) }
-        case "moveWordLeft:", "moveWordBackward:": move(to: wordStart(caret))
-        case "moveWordRight:", "moveWordForward:": move(to: wordEnd(caret))
-        case "moveToBeginningOfLine:", "moveToLeftEndOfLine:", "moveUp:", "moveToBeginningOfDocument:",
-             "moveToBeginningOfParagraph:", "scrollToBeginningOfDocument:", "moveParagraphBackward:":
-            move(to: 0)
-        case "moveToEndOfLine:", "moveToRightEndOfLine:", "moveDown:", "moveToEndOfDocument:",
-             "moveToEndOfParagraph:", "scrollToEndOfDocument:", "moveParagraphForward:":
-            move(to: n)
-        case "deleteBackward:": delete(selection ?? max(0, caret - 1)..<caret)
-        case "deleteForward:": delete(selection ?? caret..<min(n, caret + 1))
-        case "deleteWordBackward:": delete(selection ?? wordStart(caret)..<caret)
-        case "deleteWordForward:": delete(selection ?? caret..<wordEnd(caret))
-        case "deleteToBeginningOfLine:": delete(selection ?? 0..<caret)
-        case "deleteToEndOfLine:": delete(selection ?? caret..<n)
-        case "selectAll:": anchor = 0; caret = n
-        case "copy:", "cut:":
-            guard let s = selection else { return }
+        var t = typed
+        if let copied = t.perform(NSStringFromSelector(sel)) {
             NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(String(chars[s]), forType: .string)
-            if name == "cut:" { delete(s) }
-        default: break
+            NSPasteboard.general.setString(copied, forType: .string)
         }
+        take(t)
     }
 
     // MARK: the bar under the paper
@@ -414,67 +325,6 @@ struct ContentView: View {
         }
         .padding(.horizontal, 18).padding(.vertical, 9)
         .glassEffect(.regular, in: Capsule())
-    }
-}
-
-/// Every picture in a scrolling gallery, for one end of the banner.
-struct PictureGallery: View {
-    @Binding var picture: String?
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(Array(Art.groups.enumerated()), id: \.offset) { g, group in
-                    Text(group.name).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                        .padding(.top, g == 0 ? 0 : 4)
-                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(44), spacing: 8), count: 6), alignment: .leading, spacing: 8) {
-                        if g == 0 {
-                            Tile(image: nil, label: "No picture", selected: picture == nil) { picture = nil }
-                        }
-                        ForEach(group.pictures, id: \.self) { name in
-                            Tile(image: cached("pic \(name)") { renderPicture(name, px: 88) }, label: name,
-                                 selected: picture == name) { picture = name }
-                        }
-                    }
-                }
-            }
-            .padding(14)
-        }
-        .frame(width: 6 * 44 + 5 * 8 + 28, height: 330)
-    }
-}
-
-/// One end of the banner: click the picture there, or the empty spot beside the words, to choose.
-struct PictureSlot: View {
-    @Binding var picture: String?
-    let label: String
-    let side: CGFloat
-    @State private var open = false
-    @State private var hover = false
-    var body: some View {
-        Button { open = true } label: {
-            ZStack {
-                if picture == nil {
-                    RoundedRectangle(cornerRadius: side * 0.22, style: .continuous)
-                        .fill(Color.accentColor.opacity(hover || open ? 0.14 : 0.05))
-                    RoundedRectangle(cornerRadius: side * 0.22, style: .continuous)
-                        .strokeBorder(Color.accentColor.opacity(hover || open ? 0.9 : 0.45),
-                                      style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-                    Image(systemName: "plus").font(.system(size: side * 0.42, weight: .semibold))
-                        .foregroundStyle(Color.accentColor.opacity(hover || open ? 1 : 0.7))
-                } else {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(Color.accentColor.opacity(hover || open ? 0.9 : 0), lineWidth: 2)
-                        .padding(-5)
-                }
-            }
-            .frame(width: side, height: side)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hover = $0 }
-        .popover(isPresented: $open, arrowEdge: .bottom) { PictureGallery(picture: $picture) }
-        .help(picture == nil ? "Add a picture at the \(label)" : "Change the picture at the \(label)")
-        .accessibilityLabel("Picture at the \(label): \(picture ?? "none")")
     }
 }
 
@@ -553,7 +403,7 @@ struct TypingSurface: NSViewRepresentable {
 /// The paper on a canvas: pinch to zoom, scroll to move it any way. The banner on it is the
 /// editor: click the words and type, drag to select, click an end to choose its picture.
 struct PaperView: View {
-    let image: NSImage?
+    let image: CGImage?
     let layout: Layout
     let paper: PaperShape
     let text: String
@@ -577,7 +427,7 @@ struct PaperView: View {
             ZStack(alignment: .topLeading) {
                 Color.clear
                 if let image, scale > 0 {
-                    Image(nsImage: image)
+                    Image(decorative: image, scale: 2)
                         .resizable().interpolation(scale > 48 ? .none : .medium)
                         .frame(width: paper.length * scale, height: paper.width * scale)
                         .shadow(color: .black.opacity(0.35), radius: 18, y: 8)
@@ -598,34 +448,18 @@ struct PaperView: View {
     /// Everything that sits on the paper, laid out at `inch` points to the inch.
     func editor(inch: CGFloat) -> some View {
         let cell = layout.cell * inch
-        let bx = paper.start * inch                                   // the banner's corner
-        let by = paper.top * inch
-        let bandY = by + CGFloat(layout.letterTop) * cell, bandH = CGFloat(layout.letterRows) * cell
         let carets = layout.carets
-        func x(_ i: Int) -> CGFloat { bx + (carets.isEmpty ? 2 : carets[max(0, min(i, carets.count - 1))]) * cell }
         func index(_ f: CGFloat) -> Int {
-            let c = (f * paper.length * inch - bx) / cell
+            let c = (f * paper.length * inch - paper.start * inch) / cell
             return carets.indices.min { abs(carets[$0] - c) < abs(carets[$1] - c) } ?? 0
         }
-        let caretW = max(2, min(4, cell * 0.9))
-        let pic = CGFloat(layout.picCells) * cell
-        let ghost = max(26, min(pic * 0.5, 44))
         return ZStack(alignment: .topLeading) {
             TypingSurface(insert: insert, command: command, press: { f, clicks, shift in
-                let i = index(f), chars = Array(text)
-                if clicks >= 3 {
-                    anchor = 0; caret = chars.count
-                } else if clicks == 2 {
-                    var a = min(i, chars.count), b = a
-                    while a > 0, chars[a - 1] != " " { a -= 1 }
-                    while b < chars.count, chars[b] != " " { b += 1 }
-                    anchor = a; caret = b
-                } else if shift {
-                    if anchor == nil { anchor = caret }
-                    caret = i
-                } else {
-                    anchor = nil; caret = i; pressed = i
-                }
+                let i = index(f)
+                var t = Typing(text: text, caret: caret, anchor: anchor)
+                t.press(at: i, clicks: clicks, extend: shift)
+                anchor = t.anchor; caret = t.caret
+                if clicks == 1 && !shift { pressed = i }
             }, drag: { f in
                 let i = index(f)
                 if i != pressed || anchor != nil { anchor = pressed; caret = i }
@@ -636,104 +470,9 @@ struct PaperView: View {
             }, smart: {
                 withAnimation(.easeOut(duration: 0.2)) { fit() }
             }, focus: { on in DispatchQueue.main.async { typing = on } })
-            if text.isEmpty {
-                Text("Type your banner")
-                    .font(.callout.weight(.medium)).foregroundStyle(.white.opacity(0.85)).fixedSize()
-                    .offset(x: max(0, x(0) - 8), y: paper.width * inch + 10)
-                    .allowsHitTesting(false)
-            }
-            if let a = anchor, a != caret {
-                Rectangle().fill(Color.accentColor.opacity(0.25))
-                    .frame(width: abs(x(a) - x(caret)), height: bandH + 4)
-                    .offset(x: min(x(a), x(caret)), y: bandY - 2)
-                    .allowsHitTesting(false)
-            }
-            Caret(on: typing && (anchor == nil || anchor == caret))
-                .frame(width: caretW, height: bandH)
-                .offset(x: x(caret) - caretW / 2, y: bandY)
-                .allowsHitTesting(false)
-            // the two ends: on the picture when there is one, in the margin beside the words when not
-            if left != nil {
-                PictureSlot(picture: $left, label: "start", side: pic)
-                    .offset(x: bx + 2 * cell, y: by + (layout.height * inch - pic) / 2)
-            } else {
-                PictureSlot(picture: $left, label: "start", side: ghost)
-                    .offset(x: bx - ghost - 6, y: by + (layout.height * inch - ghost) / 2)
-            }
-            if right != nil {
-                PictureSlot(picture: $right, label: "end", side: pic)
-                    .offset(x: bx + CGFloat(layout.cols - 2 - layout.picCells) * cell, y: by + (layout.height * inch - pic) / 2)
-            } else {
-                PictureSlot(picture: $right, label: "end", side: ghost)
-                    .offset(x: bx + layout.length * inch + 6, y: by + (layout.height * inch - ghost) / 2)
-            }
+            PaperMarks(layout: layout, paper: paper, inch: inch, text: text, caret: caret, anchor: anchor,
+                       typing: typing, left: $left, right: $right)
         }
-    }
-}
-
-/// What the paper lies on: the grey check of the old Mac desktop, a few shades apart so it
-/// stays quiet, and dark enough that white paper stands out.
-struct Desk: View {
-    @Environment(\.colorScheme) private var scheme
-    var body: some View {
-        let dark = scheme == .dark
-        Rectangle().fill(ImagePaint(image: Image(nsImage: Desk.pattern(dark: dark)), scale: 1))
-    }
-    @MainActor static var cache: [Bool: NSImage] = [:]
-    /// Two squares by two, each two points across.
-    @MainActor static func pattern(dark: Bool) -> NSImage {
-        if let i = cache[dark] { return i }
-        let a: CGFloat = dark ? 0.17 : 0.52, b: CGFloat = dark ? 0.12 : 0.44
-        let img = NSImage(size: NSSize(width: 4, height: 4), flipped: false) { _ in
-            for (i, j) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-                NSColor(white: (i + j) % 2 == 0 ? a : b, alpha: 1).setFill()
-                NSRect(x: i * 2, y: j * 2, width: 2, height: 2).fill()
-            }
-            return true
-        }
-        cache[dark] = img
-        return img
-    }
-}
-
-/// The plan in words: the paper, how big the banner comes out, and what to do.
-@MainActor func describe(_ plan: PrintPlan, _ layout: Layout) -> (paper: String, size: String, heading: String, steps: [String]) {
-    let long = feetAndInches(plan.printedLength(layout))
-    let tall = String(format: "%.1f", layout.height * plan.scale).replacingOccurrences(of: ".0", with: "")
-    func count(_ n: Int, _ one: String, _ many: String) -> String { "\(n) \(n == 1 ? one : many)" }
-    switch plan {
-    case .strip(_, _, _, true):
-        return ("Continuous fanfold, 9½ in", "\(long) · \(count(layout.sheets, "sheet", "sheets"))", "Before you print",
-                ["Load fanfold paper with a fold at the tear bar.",
-                 "Leave \(count(layout.sheets, "sheet", "sheets")) free behind the printer."])
-    case .strip(let page, _, _, _):
-        let mm = Int((page.width / 72 * 25.4).rounded())
-        return ("Roll, prints \(mm) mm wide", "\(long) long, \(tall) in tall", "Before you print",
-                ["The banner is shrunk to fit across the roll and comes out as one strip.",
-                 "Check there is at least \(long) of paper left on the roll."])
-    case .sheets(_, _, _, let pages, let name):
-        return ("\(name) sheets, sideways", "\(long) long, \(tall) in tall · \(count(pages, "page", "pages"))", "Then tape it together",
-                pages == 1 ? ["It fits on one page."]
-                : ["Trim the white edge off the left of each page after the first.",
-                   "Tape the pages end to end, in the order they print."])
-    }
-}
-
-/// The paper to show for a plan, in the banner's own inches. The banner's corner is kept on
-/// the eighth-inch grid so its cells land on whole pixels.
-func paperShape(_ plan: PrintPlan, _ layout: Layout) -> PaperShape {
-    func snap(_ v: CGFloat) -> CGFloat { (v * 8).rounded() / 8 }
-    switch plan {
-    case .strip(_, _, _, true):
-        return .fanfold(layout)
-    case .strip(let page, let s, let start, _):
-        let width = page.width / 72 / s
-        return PaperShape(kind: .roll, length: page.height / 72 / s, width: width, start: snap(start / s),
-                          top: snap((width - layout.height) / 2))
-    case .sheets(let paper, let m, let s, let pages, _):
-        let margin = m / 72 / s, slice = (paper.width - 2 * m) / 72 / s, width = paper.height / 72 / s
-        return PaperShape(kind: .sheets, length: CGFloat(pages) * slice + 2 * margin, width: width, start: snap(margin),
-                          top: snap((width - layout.height) / 2), seams: (1..<max(1, pages)).map { margin + CGFloat($0) * slice })
     }
 }
 
@@ -821,67 +560,7 @@ struct PrintPanel: View {
     }
 }
 
-/// The blinking bar where typing goes.
-struct Caret: View {
-    let on: Bool
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.53)) { t in
-            let lit = Int(t.date.timeIntervalSinceReferenceDate / 0.53) % 2 == 0
-            RoundedRectangle(cornerRadius: 1).fill(Color.accentColor).opacity(on && lit ? 1 : 0)
-        }
-    }
-}
-
-/// The banner running past from right to left, over and over. Click or press Escape to stop.
-struct Marquee: View {
-    let image: NSImage
-    let stop: () -> Void
-    @State private var start = Date()
-    var body: some View {
-        GeometryReader { geo in
-            let h = min(geo.size.height * 0.62, 420)
-            let w = h * image.size.width / image.size.height
-            TimelineView(.animation) { t in
-                let travel = geo.size.width + w
-                let x = geo.size.width - CGFloat(t.date.timeIntervalSince(start) * 260).truncatingRemainder(dividingBy: travel)
-                Image(nsImage: image)
-                    .resizable().interpolation(.medium)
-                    .frame(width: w, height: h)
-                    .position(x: x + w / 2, y: geo.size.height / 2)
-            }
-        }
-        .background(Color.black)
-        .clipped()
-        .contentShape(Rectangle())
-        .onTapGesture(perform: stop)
-        .onExitCommand(perform: stop)
-        .focusable()
-        .focusEffectDisabled()
-        .accessibilityLabel("Scrolling preview")
-    }
-}
-
 // MARK: printing
-
-/// How a banner goes onto one printer's paper.
-enum PrintPlan {
-    /// One long page with the banner running down it: fanfold in an ImageWriter, or a roll in a
-    /// receipt printer, where the banner is shrunk to the roll's width. `start` is how far down
-    /// the page the banner begins, in inches.
-    case strip(page: CGSize, scale: CGFloat, start: CGFloat, fanfold: Bool)
-    /// Cut sheets, sideways, a slice of the banner on each, to trim and tape end to end.
-    case sheets(paper: CGSize, margin: CGFloat, scale: CGFloat, pages: Int, name: String)
-
-    /// How long the printed banner comes out, in inches.
-    func printedLength(_ layout: Layout) -> CGFloat {
-        switch self {
-        case .strip(_, let s, _, _), .sheets(_, _, let s, _, _): return layout.length * s
-        }
-    }
-    var scale: CGFloat {
-        switch self { case .strip(_, let s, _, _), .sheets(_, _, let s, _, _): return s }
-    }
-}
 
 /// The custom page sizes a print queue accepts, in points, from its description file.
 func customPage(forQueue queue: String) -> (width: ClosedRange<CGFloat>, height: ClosedRange<CGFloat>)? {
@@ -961,18 +640,14 @@ func longPagePrinters(points: CGFloat) -> [String] {
 /// Works out how `layout` fits the paper in `printer` (the name people see), or in the default
 /// printer when there is none.
 @MainActor func printPlan(for printer: String?, layout: Layout) -> PrintPlan {
-    let band = layout.height * 72                                   // the banner's height, in points
     if let printer, let q = queue(forPrinter: printer), let c = customPage(forQueue: q), c.height.upperBound >= 2000 {
         if c.width.upperBound >= 611.5 {
-            let h = Fanfold.paperLength(for: layout.length) * 72
-            if c.width.lowerBound <= 612.5, h <= c.height.upperBound + 0.5 {
-                return .strip(page: CGSize(width: 612, height: h), scale: 1, start: Fanfold.start(for: layout.length), fanfold: true)
-            }
+            let plan = PrintPlan.onFanfold(layout)
+            if c.width.lowerBound <= 612.5, plan.stripPage!.height <= c.height.upperBound + 0.5 { return plan }
         } else if c.width.upperBound >= 100 {
             // a roll: as wide as the printer takes, the banner shrunk to fit across it
-            let w = c.width.upperBound, s = (w - 8) / band
-            let h = layout.length * 72 * s + 36
-            if h <= c.height.upperBound { return .strip(page: CGSize(width: w, height: h), scale: s, start: 0.25, fanfold: false) }
+            let plan = PrintPlan.onRoll(layout, width: c.width.upperBound)
+            if plan.stripPage!.height <= c.height.upperBound { return plan }
         }
     }
     let info = NSPrintInfo.shared.copy() as! NSPrintInfo
@@ -986,9 +661,7 @@ func longPagePrinters(points: CGFloat) -> [String] {
         margin = max(margin, b.minX, b.minY, paper.width - b.maxX, paper.height - b.maxY)
     }
     margin = min(54, margin.rounded(.up))
-    let s = min(1, (paper.height - 2 * margin) / band)
-    let pages = max(1, Int(ceil(layout.length * 72 * s / (paper.width - 2 * margin) - 0.001)))
-    return .sheets(paper: paper, margin: margin, scale: s, pages: pages, name: info.localizedPaperName ?? "Paper")
+    return .onSheets(layout, paper: paper, margin: margin, name: info.localizedPaperName ?? "Paper")
 }
 
 /// The banner laid out for printing: one long page with the banner running down it, or a row
@@ -1031,11 +704,6 @@ final class PrintView: NSView {
         if case .strip(_, _, _, true) = plan { ribbon = true }
         layout.draw(in: ctx, forPrint: ribbon)
     }
-}
-
-func feetAndInches(_ inches: CGFloat) -> String {
-    let i = Int(inches.rounded())
-    return i < 12 ? "\(i) in" : i % 12 == 0 ? "\(i / 12) ft" : "\(i / 12) ft \(i % 12) in"
 }
 
 /// The page set up for `view` on `printer`, or on the default printer.

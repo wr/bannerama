@@ -1,0 +1,414 @@
+// Bannerama for iPhone and iPad: tap the paper and type, tap an end for a picture, print it from
+// the system's print screen. The drawing, the paper and the pieces of the window are the Mac
+// app's own, in Sources/Bannerama.
+import SwiftUI
+import UIKit
+
+let env = ProcessInfo.processInfo.environment
+
+@main
+struct BanneramaApp: App {
+    init() {
+        // for checking the print pages with no printer: BANNERAMA_PAPER is fanfold, roll or sheets
+        if let path = env["BANNERAMA_PDF"] {
+            var b = Banner(mono: env["BANNERAMA_MONO"] != nil)
+            if let t = env["BANNERAMA_TEXT"] { b.text = t }
+            let url = URL(fileURLWithPath: path)
+            switch env["BANNERAMA_PAPER"] ?? "sheets" {
+            case "fanfold": writePages(b, paper: CGSize(width: 612, height: 792), margin: 18, roll: true, to: url)
+            case "roll": writePages(b, paper: CGSize(width: 204, height: 792), margin: 6, roll: true, to: url)
+            default: writePages(b, paper: CGSize(width: 612, height: 792), margin: 18, roll: false, to: url)
+            }
+            exit(0)
+        }
+    }
+    var body: some Scene {
+        WindowGroup {
+            NavigationStack { ContentView() }
+        }
+    }
+}
+
+/// The paper the banner is shown on. On a Mac the chosen printer decides it; an iPhone only
+/// learns the printer in the print screen, so it is chosen here and corrected after a print.
+enum PaperChoice: String { case fanfold, roll, sheets }
+
+struct ContentView: View {
+    @State private var banner = { var b = Banner(mono: env["BANNERAMA_MONO"] != nil); if let t = env["BANNERAMA_TEXT"] { b.text = t }; return b }()
+    @State private var paper: CGImage?
+    @State private var layout = Layout(Banner())
+    @State private var shape = PaperShape.fanfold(Layout(Banner()))
+    @State private var facts = (paper: "", size: "")
+    @State private var scale: CGFloat = 0               // points to the inch; 0 until the canvas is measured
+    @State private var origin = CGPoint.zero            // where the banner's top-left corner sits in the canvas
+    @State private var viewSize = CGSize.zero
+    @State private var scrolling = env["BANNERAMA_SCROLL"] != nil
+    @State private var caret = (env["BANNERAMA_TEXT"] ?? Banner().text).count
+    @State private var anchor: Int?
+    @State private var typing = false                   // the paper has the keyboard
+    @State private var showPrint = env["BANNERAMA_PRINTPANEL"] != nil
+    @State private var printNext = false                // open the print screen once the sheet has gone
+    @AppStorage("paper") private var choice = PaperChoice.fanfold
+    @State private var sheet: (paper: CGSize, margin: CGFloat, name: String)?   // the sheets the last printer took
+    @State private var roll: (width: CGFloat, printable: CGFloat)?              // the roll the last printer took
+
+    var body: some View {
+        ZStack {
+            if scrolling, let paper {
+                Marquee(image: paper) { withAnimation { scrolling = false } }
+                    .ignoresSafeArea()
+                    .transition(.opacity)
+            } else {
+                canvas
+                    .safeAreaInset(edge: .bottom) { bar.padding(.horizontal, 8).padding(.bottom, 6) }
+            }
+        }
+        .background(Desk().ignoresSafeArea())
+        .navigationTitle(banner.text.isEmpty ? "New Banner" : banner.text)
+        .navigationSubtitle(facts.size)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)   // the desk runs up behind the buttons
+        .toolbarColorScheme(scrolling ? .dark : nil, for: .navigationBar)   // the preview is black behind the title
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Menu {
+                    ForEach(Banner.readyMade.indices, id: \.self) { i in
+                        Button(Banner.readyMade[i].text) {
+                            anchor = nil; caret = Banner.readyMade[i].text.count
+                            var b = Banner.readyMade[i]; b.mono = banner.mono
+                            banner = b
+                            fit(Layout(b))
+                        }
+                    }
+                } label: { Label("Ready-Made Banners", systemImage: "square.grid.2x2") }
+            }
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button { let b = banner.surprised(); banner = b; withAnimation(.easeOut(duration: 0.2)) { fit(Layout(b)) } } label: {
+                    Label("Surprise Me", systemImage: "wand.and.sparkles")
+                }
+                .keyboardShortcut("t")
+                Button { dropKeyboard(); withAnimation { scrolling.toggle() } } label: {
+                    Label(scrolling ? "Stop" : "Scrolling Preview", systemImage: scrolling ? "stop.fill" : "play.fill")
+                }
+                .keyboardShortcut("r")
+            }
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { dropKeyboard(); scrolling = false; showPrint = true } label: {
+                    Label("Print", systemImage: "printer.fill")
+                }
+                .buttonStyle(.glassProminent)
+                .keyboardShortcut("p")
+            }
+        }
+        .sheet(isPresented: $showPrint, onDismiss: {
+            guard printNext else { return }
+            printNext = false
+            printBanner(banner) { printed in if let printed { learn(printed) } }
+        }) {
+            PrintSheet(layout: layout, plan: plan(layout), choice: $choice, hasRoll: roll != nil || choice == .roll, canPrint: !banner.text.isEmpty) {
+                printNext = true; showPrint = false
+            }
+            .presentationDetents([.medium, .large])
+        }
+        .onChange(of: banner, initial: true) { refresh() }
+        .onChange(of: choice) {
+            refresh()
+            withAnimation(.easeOut(duration: 0.2)) { fit() }
+        }
+        .onChange(of: caret) { showCaret() }
+        .onChange(of: layout.length) { showCaret() }
+        .onChange(of: viewSize) { old, new in
+            if scale == 0 || old.width != new.width {
+                fit()                                    // the first measure, or the device was turned
+            } else {
+                origin.y += (new.height - old.height) / 2   // the keyboard came or went: stay centred
+                keepInReach(); showCaret()
+            }
+        }
+    }
+
+    /// The paper on a canvas, with the banner on it as the editor.
+    var canvas: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .topLeading) {
+                TypingSurface(hasText: !banner.text.isEmpty, hasSelection: typed.selection != nil,
+                              insert: insert, command: command, tap: tap, pinch: zoom, pan: pan,
+                              focus: { on in DispatchQueue.main.async { typing = on } })
+                if let paper, scale > 0 {
+                    Image(decorative: paper, scale: 2)
+                        .resizable().interpolation(scale > 48 ? .none : .medium)
+                        .frame(width: shape.length * scale, height: shape.width * scale)
+                        .shadow(color: .black.opacity(0.35), radius: 18, y: 8)
+                        .allowsHitTesting(false)
+                        .overlay(alignment: .topLeading) {
+                            PaperMarks(layout: layout, paper: shape, inch: scale, text: banner.text, caret: caret, anchor: anchor,
+                                       typing: typing, left: $banner.left, right: $banner.right, hint: "Tap the paper to type your banner")
+                        }
+                        .offset(x: origin.x - shape.start * scale, y: origin.y - shape.top * scale)
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+            .onChange(of: geo.size, initial: true) { viewSize = geo.size }
+        }
+    }
+
+    // MARK: the paper
+
+    /// How the banner goes on the paper chosen for the screen.
+    func plan(_ L: Layout) -> PrintPlan {
+        switch choice {
+        case .roll:
+            if let roll { return rollPlan(L, width: roll.width, printable: roll.printable) }
+            return .onFanfold(L)
+        case .fanfold:
+            return .onFanfold(L)
+        case .sheets:
+            if let sheet { return .onSheets(L, paper: sheet.paper, margin: sheet.margin, name: sheet.name) }
+            // until a printer says otherwise: Letter where it is the usual paper, A4 everywhere else
+            let letter = Locale.current.measurementSystem == .us || Locale.current.region == .canada
+            return .onSheets(L, paper: letter ? CGSize(width: 792, height: 612) : CGSize(width: 842, height: 595),
+                             margin: 18, name: letter ? "Letter" : "A4")
+        }
+    }
+
+    /// After a print, the paper on screen becomes the paper that printer took.
+    func learn(_ printed: PrintPlan) {
+        switch printed {
+        case .strip(_, _, _, true): choice = .fanfold
+        case .strip(let page, let s, _, _):
+            roll = (page.width, s * layout.height * 72); choice = .roll
+        case .sheets(let paper, let margin, _, _, let name):
+            sheet = (paper, margin, name); choice = .sheets
+        }
+        refresh()
+        withAnimation(.easeOut(duration: 0.2)) { fit() }
+    }
+
+    /// Lays the banner out again and redraws it on its paper.
+    func refresh() {
+        let L = Layout(banner)
+        let p = plan(L)
+        layout = L
+        shape = paperShape(p, L)
+        let d = describe(p, L)
+        facts = (d.paper, d.size)
+        caret = min(caret, banner.text.count)
+        // 8 pixels to a cell, so cell edges land on pixels; half that for a banner too long to draw at once
+        paper = renderPaper(L, on: shape, ppi: shape.length * 64 > 16000 ? 32 : 64)
+    }
+
+    // The paper lies on a canvas: it can be zoomed and pushed about freely. `origin` is where the
+    // banner's own corner sits, so typing never moves the letters; the paper grows around them.
+
+    let zoomRange: ClosedRange<CGFloat> = 1.5...400
+
+    /// Shows the whole paper, in the middle of the canvas.
+    func fit(_ L: Layout? = nil) {
+        guard viewSize.width > 0, viewSize.height > 0 else { return }
+        let L = L ?? layout
+        let p = paperShape(plan(L), L)
+        let s = min(zoomRange.upperBound, max(zoomRange.lowerBound, min((viewSize.width - 32) / p.length, viewSize.height * 0.8 / p.width)))
+        scale = s
+        origin = CGPoint(x: (viewSize.width - p.length * s) / 2 + p.start * s, y: (viewSize.height - p.width * s) / 2 + p.top * s)
+    }
+
+    /// Zooms about a point in the canvas: what is under it stays put.
+    func zoom(by m: CGFloat, at q: CGPoint) {
+        let new = min(zoomRange.upperBound, max(zoomRange.lowerBound, scale * m))
+        guard new != scale, scale > 0 else { return }
+        origin.x = q.x + (origin.x - q.x) * new / scale
+        origin.y = q.y + (origin.y - q.y) * new / scale
+        scale = new
+        keepInReach()
+    }
+
+    func pan(_ dx: CGFloat, _ dy: CGFloat) {
+        origin.x += dx; origin.y += dy
+        keepInReach()
+    }
+
+    /// The paper can go most of the way off any edge, but never out of reach.
+    func keepInReach() {
+        let keep: CGFloat = 70
+        let x0 = origin.x - shape.start * scale, y0 = origin.y - shape.top * scale
+        let w = shape.length * scale, h = shape.width * scale
+        origin.x += min(0, viewSize.width - keep - x0) + max(0, keep - (x0 + w))
+        origin.y += min(0, viewSize.height - keep - y0) + max(0, keep - (y0 + h))
+    }
+
+    /// Slides the paper along if the typing caret has left the canvas.
+    func showCaret() {
+        guard typing, scale > 0, viewSize.width > 0, !layout.carets.isEmpty else { return }
+        let c = layout.carets[max(0, min(caret, layout.carets.count - 1))]
+        let x = origin.x + c * layout.cell * scale, edge: CGFloat = 50
+        if x > viewSize.width - edge { origin.x -= x - (viewSize.width - edge) }
+        else if x < edge { origin.x += edge - x }
+    }
+
+    // MARK: typing on the paper
+
+    var typed: Typing { Typing(text: banner.text, caret: caret, anchor: anchor) }
+    func take(_ t: Typing) {
+        anchor = t.anchor; caret = t.caret
+        if banner.text != t.text { banner.text = t.text }
+    }
+
+    func insert(_ s: String) {
+        var t = typed
+        if t.insert(s) { take(t) }
+    }
+
+    func command(_ name: String) {
+        var t = typed
+        if let copied = t.perform(name) { UIPasteboard.general.string = copied }
+        take(t)
+    }
+
+    /// A tap in the canvas. On the paper it puts the caret by the nearest letter; off it, it puts
+    /// the keyboard away.
+    func tap(_ p: CGPoint, _ count: Int) -> Bool {
+        let sheet = CGRect(x: origin.x - shape.start * scale, y: origin.y - shape.top * scale,
+                           width: shape.length * scale, height: shape.width * scale)
+        guard scale > 0, sheet.insetBy(dx: -16, dy: -16).contains(p) else { return false }
+        let c = (p.x - origin.x) / (layout.cell * scale), carets = layout.carets
+        let i = carets.indices.min { abs(carets[$0] - c) < abs(carets[$1] - c) } ?? 0
+        var t = typed
+        t.press(at: i, clicks: count)
+        take(t)
+        return true
+    }
+
+    func dropKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+
+    // MARK: the bar under the paper
+
+    /// One row where there is room, as on the Mac; two on an iPhone, the fills in a row that scrolls.
+    var bar: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                fontMenu.fixedSize()
+                Divider().frame(height: 22)
+                fills
+                inkSwitch
+                Divider().frame(height: 22)
+                trimMenu(short: false).fixedSize()
+                Divider().frame(height: 22)
+                fitButton
+            }
+            VStack(spacing: 10) {
+                ScrollView(.horizontal, showsIndicators: false) { fills.padding(.horizontal, 2).padding(.vertical, 2) }
+                // the longest font and trim names together are wider than an iPhone: then this row scrolls too
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) {
+                        fontMenu.fixedSize()
+                        Spacer(minLength: 0)
+                        inkSwitch
+                        Spacer(minLength: 0)
+                        trimMenu(short: true).fixedSize()
+                        fitButton
+                    }
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) { fontMenu.fixedSize(); inkSwitch; trimMenu(short: true).fixedSize(); fitButton }
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 10)
+        .frame(maxWidth: 1100)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+    }
+
+    var fontMenu: some View {
+        Picker("Font", selection: $banner.font) {
+            ForEach(Banner.fontGroups, id: \.name) { group in
+                Section(group.name) {
+                    ForEach(group.fonts, id: \.ps) { f in Text(f.name).tag(f.ps) }
+                }
+            }
+        }
+        .pickerStyle(.menu).labelsHidden().lineLimit(1)
+    }
+
+    var fills: some View {
+        HStack(spacing: 6) {
+            ForEach(Fill.all, id: \.self) { f in
+                Tile(image: cached("fill \(banner.font) \(f.name) \(banner.mono)") { renderSample(letter: "A", font: banner.font, fill: f, mono: banner.mono, px: 88) },
+                     label: f.name, selected: banner.fill == f, size: 32) { banner.fill = f }
+            }
+        }
+    }
+
+    var inkSwitch: some View {
+        Picker("Ink", selection: $banner.mono) {
+            Text("Colour").tag(false)
+            Text("B&W").tag(true)
+        }
+        .pickerStyle(.segmented).labelsHidden().fixedSize()
+    }
+
+    /// `short` leaves the word Trim off each name, for an iPhone's width.
+    func trimMenu(short: Bool) -> some View {
+        Picker("Trim", selection: $banner.trim) {
+            ForEach(Trim.allCases, id: \.self) { Text($0 == .none ? "No Trim" : short ? $0.rawValue : "\($0.rawValue) Trim").tag($0) }
+        }
+        .pickerStyle(.menu).labelsHidden().lineLimit(1)
+    }
+
+    var fitButton: some View {
+        Button { withAnimation(.easeOut(duration: 0.2)) { fit() } } label: {
+            Image(systemName: "arrow.up.left.and.arrow.down.right").frame(width: 28, height: 32)
+        }
+        .keyboardShortcut("0")
+        .accessibilityLabel("Show the whole banner")
+    }
+}
+
+/// Before the system's print screen: the paper the banner is shown on, how big it comes out,
+/// and what to do with it.
+struct PrintSheet: View {
+    let layout: Layout
+    let plan: PrintPlan
+    @Binding var choice: PaperChoice
+    let hasRoll: Bool
+    let canPrint: Bool
+    let print: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let facts = describe(plan, layout)
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("Paper", selection: $choice) {
+                        Text("Fanfold").tag(PaperChoice.fanfold)
+                        if hasRoll { Text("Roll").tag(PaperChoice.roll) }
+                        Text("Sheets").tag(PaperChoice.sheets)
+                    }
+                    .pickerStyle(.segmented)
+                    LabeledContent("Paper", value: facts.paper)
+                    LabeledContent("Size", value: facts.size)
+                } footer: {
+                    Text("Choose the paper in your printer. If the printer turns out to hold something else, the banner is fitted to that.")
+                }
+                Section(facts.heading) {
+                    ForEach(Array(facts.steps.enumerated()), id: \.offset) { i, step in
+                        Label(step, systemImage: "\(i + 1).circle")
+                    }
+                }
+            }
+            .navigationTitle("Print")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", systemImage: "xmark") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Print", action: print).disabled(!canPrint)
+                }
+            }
+        }
+    }
+}
