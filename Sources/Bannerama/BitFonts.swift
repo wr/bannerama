@@ -1,6 +1,6 @@
 // The classic Mac bitmap fonts (Chicago, Geneva, New York, Monaco), read at launch from
-// Fonts/apple.json: the copy inside the app bundle, or the one in the package folder when run
-// with `swift run`. They were decoded from Apple system disks:
+// Fonts/apple.json: the copy inside the app, or the one in the package folder when the Mac app
+// is run with `swift run`. They were decoded from Apple system disks:
 // the fonts are Apple's.
 import Foundation
 
