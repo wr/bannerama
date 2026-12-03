@@ -69,7 +69,14 @@ struct Banner: Equatable {
     /// crisply on a thermal or one-colour printer.
     var mono = false
 
-    static let systemFontGroups: [(name: String, fonts: [(name: String, ps: String)])] = [
+    /// Fonts that come with the system. Not every one is on every device (an iPhone has fewer
+    /// than a Mac), so the menu shows only the ones that are there.
+    static let systemFontGroups: [(name: String, fonts: [(name: String, ps: String)])] = allSystemFontGroups
+        .map { (name: $0.name, fonts: $0.fonts.filter { installed($0.ps) }) }.filter { !$0.fonts.isEmpty }
+    static func installed(_ ps: String) -> Bool {
+        CTFontCopyPostScriptName(CTFontCreateWithName(ps as CFString, 12, nil)) as String == ps
+    }
+    static let allSystemFontGroups: [(name: String, fonts: [(name: String, ps: String)])] = [
         ("Classic", [("Georgia", "Georgia-Bold"), ("Rockwell", "Rockwell-Bold"), ("Clarendon", "Superclarendon-Black"),
                      ("Typewriter", "AmericanTypewriter-Bold"), ("Didot", "Didot-Bold"), ("Baskerville", "Baskerville-Bold"),
                      ("Copperplate", "Copperplate-Bold")]),
@@ -90,7 +97,13 @@ struct Banner: Equatable {
         : [(name: "Classic Mac", fonts: BitFonts.all.map { (name: $0.name, ps: BitFonts.prefix + $0.name) })]
             + systemFontGroups.filter { $0.name != "Retro" }
     static var fonts: [(name: String, ps: String)] { fontGroups.flatMap { $0.fonts } }
-    static let readyMade: [Banner] = [
+    /// A ready-made banner whose font is not on this device takes the usual font instead.
+    static let readyMade: [Banner] = allReadyMade.map { b in
+        var b = b
+        if !fonts.contains(where: { $0.ps == b.font }) { b.font = Banner().font }
+        return b
+    }
+    static let allReadyMade: [Banner] = [
         Banner(),
         Banner(text: "Welcome Home", font: "Rockwell-Bold", fill: .solid(.cyan), trim: .lines, left: "Heart", right: "Heart"),
         Banner(text: "Go Team!", font: "Impact", fill: .solid(.orange), trim: .checks, left: "Star", right: "Star"),

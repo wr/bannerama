@@ -1,6 +1,6 @@
 # Bannerama
 
-A banner maker for the Mac, in the spirit of the banner programs of the 1980s. Type one line
+A banner maker for the Mac, iPhone and iPad, in the spirit of the banner programs of the 1980s. Type one line
 straight onto the paper, put a picture at each end, and print it as a long strip.
 
 It is an early proof of concept.
@@ -19,7 +19,7 @@ pattern and prints crisply on a one-colour printer.
 
 ## Build and run
 
-Needs macOS 26 and Swift 6.
+**Mac.** Needs macOS 26 and Swift 6.
 
 ```bash
 swift run Bannerama
@@ -31,7 +31,26 @@ That runs it with a plain icon. For a real app with its icon, build `.build/Bann
 Tools/bundle.sh
 ```
 
-The icon is `Icon/Bannerama.icon`, which opens in Apple's Icon Composer.
+The icon is `Icon/Bannerama.icon`, which opens in Apple's Icon Composer. The iPhone and iPad app
+uses the same one.
+
+**iPhone and iPad.** Needs iOS 26, Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+Make the Xcode project, open it, and run the Bannerama scheme.
+
+```bash
+xcodegen
+```
+
+```bash
+open Bannerama.xcodeproj
+```
+
+On an iPhone or iPad you choose the paper in the Print sheet, because the printer is only chosen
+in the system's print screen. When it prints, the banner is fitted to the paper that printer
+holds. Printing as one strip on continuous or roll paper has not been tried on a real printer yet.
+
+The drawing, the paper and most of the window are shared: they are in `Sources/Bannerama`. The
+Mac's own window is `Sources/Bannerama/App.swift`, and the iPhone and iPad's is in `iOS`.
 
 ## Fonts
 
