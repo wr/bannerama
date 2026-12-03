@@ -18,12 +18,12 @@ It keeps itself up to date. Every version is on the
 Pick a printer in the toolbar and the paper on screen follows it:
 
 - **Continuous fanfold**, such as an Apple ImageWriter II set up with a long custom page: one
-  strip, centred on whole sheets.
+  strip, centered on whole sheets.
 - **Roll paper**, such as a receipt printer: one strip, shrunk to the roll's width.
 - **Cut sheets**, on any other printer: sideways pages to trim and tape end to end.
 
-A banner can be in colour, or in black and white, where each colour becomes its own black
-pattern and prints crisply on a one-colour printer.
+A banner can be in color, or in black and white, where each color becomes its own black
+pattern and prints crisply on a one-color printer.
 
 ## Build and run
 

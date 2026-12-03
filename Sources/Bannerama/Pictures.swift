@@ -1,7 +1,7 @@
 // The pictures for a banner's two ends: pixel art, one character per pixel.
 //   . paper   k black   y yellow   m red (magenta ink)   c blue (cyan ink)
 //   o orange  g green   v purple
-// These are the ribbon's seven inks; there are no other colours and no shades.
+// These are the ribbon's seven inks; there are no other colors and no shades.
 // Every picture is square: 24 rows of 24 characters.
 // All of it is original stand-in art.
 enum Pictures {

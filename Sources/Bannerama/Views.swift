@@ -185,7 +185,7 @@ struct Caret: View {
     }
 }
 
-/// What the paper lies on: the grey check of the old Mac desktop, a few shades apart so it
+/// What the paper lies on: the gray check of the old Mac desktop, a few shades apart so it
 /// stays quiet, and dark enough that white paper stands out.
 struct Desk: View {
     @Environment(\.colorScheme) private var scheme

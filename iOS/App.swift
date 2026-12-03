@@ -122,7 +122,7 @@ struct ContentView: View {
             if scale == 0 || old.width != new.width {
                 fit()                                    // the first measure, or the device was turned
             } else {
-                settle(); showCaret()                    // the keyboard came or went: stay centred
+                settle(); showCaret()                    // the keyboard came or went: stay centered
             }
         }
     }
@@ -379,7 +379,7 @@ struct ContentView: View {
 
     var inkSwitch: some View {
         Picker("Ink", selection: $banner.mono) {
-            Text("Colour").tag(false)
+            Text("Color").tag(false)
             Text("B&W").tag(true)
         }
         .pickerStyle(.segmented).labelsHidden().fixedSize()
