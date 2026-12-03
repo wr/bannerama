@@ -65,8 +65,8 @@ struct Banner: Equatable {
     var trim: Trim = .ribbon
     var left: String? = "Cake"
     var right: String? = "Cake"
-    /// Black and white: every colour becomes its own black pattern, with no greys, which prints
-    /// crisply on a thermal or one-colour printer.
+    /// Black and white: every color becomes its own black pattern, with no grays, which prints
+    /// crisply on a thermal or one-color printer.
     var mono = false
 
     /// Fonts that come with the system. Not every one is on every device (an iPhone has fewer

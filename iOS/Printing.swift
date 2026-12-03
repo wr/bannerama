@@ -73,7 +73,7 @@ final class BannerRenderer: UIPrintPageRenderer {
         }
         ctx.setShouldAntialias(false)
         // An ImageWriter's ribbon is sent its pure inks, which look garish on a screen, so the
-        // preview keeps the colours the app shows; every other printer gets those colours too.
+        // preview keeps the colors the app shows; every other printer gets those colors too.
         layout.draw(in: ctx, forPrint: ribbon && printing)
         ctx.restoreGState()
     }

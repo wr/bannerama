@@ -76,7 +76,7 @@ struct ContentView: View {
     @State private var printerName: String? = env["BANNERAMA_PRINTER"]             // the printer chosen in the print panel
     @State private var showPrint = env["BANNERAMA_PRINTPANEL"] != nil
     @State private var copies = 1
-    @State private var autoMono = false                 // black and white was switched on by a printer with no colour
+    @State private var autoMono = false                 // black and white was switched on by a printer with no color
 
     var body: some View {
         ZStack {
@@ -162,7 +162,7 @@ struct ContentView: View {
         }
         .onChange(of: banner, initial: true) { refresh() }
         .onChange(of: printerName) {
-            // a printer with no colour switches the banner to black and white, and a colour one
+            // a printer with no color switches the banner to black and white, and a color one
             // switches it back if that is how it got there
             if !printsColor(printerName) {
                 if !banner.mono { banner.mono = true; autoMono = true }
@@ -209,7 +209,7 @@ struct ContentView: View {
     let barClear: CGFloat = 64
     let zoomRange: ClosedRange<CGFloat> = 1.5...400
 
-    /// Shows the whole paper, centred between the toolbar and the bar.
+    /// Shows the whole paper, centered between the toolbar and the bar.
     func fit(_ L: Layout? = nil) {
         guard viewSize.width > 0 else { return }
         let L = L ?? layout
@@ -303,11 +303,11 @@ struct ContentView: View {
                 }
             }
             Picker("Ink", selection: Binding(get: { banner.mono }, set: { banner.mono = $0; autoMono = false })) {
-                Text("Colour").tag(false)
+                Text("Color").tag(false)
                 Text("B&W").tag(true)
             }
             .pickerStyle(.segmented).labelsHidden().fixedSize()
-            .help("Colour, or black and white patterns that print crisply on any printer")
+            .help("Color, or black and white patterns that print crisply on any printer")
             Divider().frame(height: 20)
             Picker("Trim", selection: $banner.trim) {
                 ForEach(Trim.allCases, id: \.self) { Text($0 == .none ? "No Trim" : "\($0.rawValue) Trim").tag($0) }
@@ -533,7 +533,7 @@ struct PrintPanel: View {
                 Label("Add a printer in System Settings first.", systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange).font(.callout)
             } else if printer != nil, !banner.mono, !printsColor(printer) {
-                Label("This printer has no colour, so colours print as greys. For crisp results, switch the banner to B&W.",
+                Label("This printer has no color, so colors print as grays. For crisp results, switch the banner to B&W.",
                       systemImage: "circle.lefthalf.filled")
                     .foregroundStyle(.secondary).font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
@@ -580,7 +580,7 @@ func customPage(forQueue queue: String) -> (width: ClosedRange<CGFloat>, height:
     return (w, h)
 }
 
-/// Whether `printer` has colour, from its description file. Unknown printers are taken to.
+/// Whether `printer` has color, from its description file. Unknown printers are taken to.
 func printsColor(_ printer: String?) -> Bool {
     guard let printer, let q = queue(forPrinter: printer),
           let text = try? String(contentsOfFile: "/etc/cups/ppd/\(q).ppd", encoding: .isoLatin1),
@@ -703,7 +703,7 @@ final class PrintView: NSView {
             ctx.scaleBy(x: 72 * s, y: 72 * s)
         }
         ctx.setShouldAntialias(false)
-        // an ImageWriter's ribbon gets its pure inks; every other printer gets the colours on screen
+        // an ImageWriter's ribbon gets its pure inks; every other printer gets the colors on screen
         var ribbon = false
         if case .strip(_, _, _, true) = plan { ribbon = true }
         layout.draw(in: ctx, forPrint: ribbon)
