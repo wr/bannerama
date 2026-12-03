@@ -104,7 +104,7 @@ struct ContentView: View {
         .sheet(isPresented: $showPrint, onDismiss: {
             guard printNext else { return }
             printNext = false
-            printBanner(banner) { printed in if let printed { learn(printed) } }
+            printBanner(banner, strips: choice != .sheets) { printed in if let printed { learn(printed) } }
         }) {
             PrintSheet(layout: layout, plan: plan(layout), choice: $choice, hasRoll: roll != nil || choice == .roll, canPrint: !banner.text.isEmpty) {
                 printNext = true; showPrint = false
@@ -117,13 +117,12 @@ struct ContentView: View {
             withAnimation(.easeOut(duration: 0.2)) { fit() }
         }
         .onChange(of: caret) { showCaret() }
-        .onChange(of: layout.length) { showCaret() }
+        .onChange(of: layout.length) { settle(); showCaret() }
         .onChange(of: viewSize) { old, new in
             if scale == 0 || old.width != new.width {
                 fit()                                    // the first measure, or the device was turned
             } else {
-                origin.y += (new.height - old.height) / 2   // the keyboard came or went: stay centred
-                keepInReach(); showCaret()
+                settle(); showCaret()                    // the keyboard came or went: stay centred
             }
         }
     }
@@ -133,7 +132,7 @@ struct ContentView: View {
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
                 TypingSurface(hasText: !banner.text.isEmpty, hasSelection: typed.selection != nil,
-                              insert: insert, command: command, tap: tap, pinch: zoom, pan: pan,
+                              insert: insert, command: command, tap: tap, pinch: zoom, pan: pan, rest: rest,
                               focus: { on in DispatchQueue.main.async { typing = on } })
                 if let paper, scale > 0 {
                     Image(decorative: paper, scale: 2)
@@ -198,43 +197,79 @@ struct ContentView: View {
         paper = renderPaper(L, on: shape, ppi: shape.length * 64 > 16000 ? 32 : 64)
     }
 
-    // The paper lies on a canvas: it can be zoomed and pushed about freely. `origin` is where the
-    // banner's own corner sits, so typing never moves the letters; the paper grows around them.
+    // The paper stays in the middle of the canvas, top to bottom, and only slides side to side,
+    // like a strip pulled through a window. `origin` is where the banner's own corner sits.
 
-    let zoomRange: ClosedRange<CGFloat> = 1.5...400
+    /// From the whole paper in view to the paper filling the canvas from top to bottom.
+    func zoomRange(_ p: PaperShape? = nil) -> ClosedRange<CGFloat> {
+        let p = p ?? shape
+        let whole = max(1.5, min((viewSize.width - 32) / p.length, viewSize.height * 0.8 / p.width))
+        return whole...max(whole, viewSize.height / p.width)
+    }
 
     /// Shows the whole paper, in the middle of the canvas.
     func fit(_ L: Layout? = nil) {
         guard viewSize.width > 0, viewSize.height > 0 else { return }
         let L = L ?? layout
         let p = paperShape(plan(L), L)
-        let s = min(zoomRange.upperBound, max(zoomRange.lowerBound, min((viewSize.width - 32) / p.length, viewSize.height * 0.8 / p.width)))
+        let s = zoomRange(p).lowerBound
         scale = s
         origin = CGPoint(x: (viewSize.width - p.length * s) / 2 + p.start * s, y: (viewSize.height - p.width * s) / 2 + p.top * s)
     }
 
-    /// Zooms about a point in the canvas: what is under it stays put.
+    /// Zooms in or out. What is under the fingers stays put from side to side; up and down the
+    /// paper stays in the middle.
     func zoom(by m: CGFloat, at q: CGPoint) {
-        let new = min(zoomRange.upperBound, max(zoomRange.lowerBound, scale * m))
-        guard new != scale, scale > 0 else { return }
+        guard scale > 0, viewSize.height > 0 else { return }
+        let range = zoomRange()
+        let new = min(range.upperBound, max(range.lowerBound, scale * m))
+        guard new != scale else { return }
         origin.x = q.x + (origin.x - q.x) * new / scale
-        origin.y = q.y + (origin.y - q.y) * new / scale
         scale = new
-        keepInReach()
+        settle()
     }
 
-    func pan(_ dx: CGFloat, _ dy: CGFloat) {
-        origin.x += dx; origin.y += dy
-        keepInReach()
+    /// How far left and right the paper's left edge may rest: in the middle when all of the paper
+    /// shows, or with no more than a sliver of desk past either end.
+    func rests() -> ClosedRange<CGFloat> {
+        let w = shape.length * scale, gap: CGFloat = 16
+        if w <= viewSize.width - 2 * gap { let mid = (viewSize.width - w) / 2; return mid...mid }
+        return (viewSize.width - gap - w)...gap
     }
 
-    /// The paper can go most of the way off any edge, but never out of reach.
-    func keepInReach() {
-        let keep: CGFloat = 70
-        let x0 = origin.x - shape.start * scale, y0 = origin.y - shape.top * scale
-        let w = shape.length * scale, h = shape.width * scale
-        origin.x += min(0, viewSize.width - keep - x0) + max(0, keep - (x0 + w))
-        origin.y += min(0, viewSize.height - keep - y0) + max(0, keep - (y0 + h))
+    /// A swipe slides the paper side to side only. Past an end it stretches, harder the further
+    /// it goes, and springs back when let go. True while the paper is past an end.
+    func pan(_ dx: CGFloat, _ dy: CGFloat) -> Bool {
+        guard scale > 0, viewSize.width > 0 else { return false }
+        let r = rests()
+        var x0 = origin.x - shape.start * scale
+        let over = max(0, r.lowerBound - x0, x0 - r.upperBound)
+        let outward = (x0 <= r.lowerBound && dx < 0) || (x0 >= r.upperBound && dx > 0)
+        x0 += outward ? dx * 0.5 * max(0.08, 1 - over / (viewSize.width * 0.5)) : dx
+        origin.x = x0 + shape.start * scale
+        return x0 < r.lowerBound || x0 > r.upperBound
+    }
+
+    /// The paper was let go, or stopped sliding: it springs back if it is past an end.
+    func rest() {
+        let x0 = origin.x - shape.start * scale
+        guard !rests().contains(x0) else { return }
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.82)) { settle() }
+    }
+
+    /// Puts the paper where it belongs: in the middle top to bottom, and within its ends.
+    func settle() {
+        guard scale > 0, viewSize.width > 0, viewSize.height > 0 else { return }
+        let range = zoomRange()
+        let s = min(range.upperBound, max(range.lowerBound, scale))
+        if s != scale {                                   // the canvas changed size under it
+            let mid = viewSize.width / 2
+            origin.x = mid + (origin.x - mid) * s / scale
+            scale = s
+        }
+        let r = rests()
+        let x0 = min(r.upperBound, max(r.lowerBound, origin.x - shape.start * scale))
+        origin = CGPoint(x: x0 + shape.start * scale, y: (viewSize.height - shape.width * scale) / 2 + shape.top * scale)
     }
 
     /// Slides the paper along if the typing caret has left the canvas.
@@ -244,6 +279,7 @@ struct ContentView: View {
         let x = origin.x + c * layout.cell * scale, edge: CGFloat = 50
         if x > viewSize.width - edge { origin.x -= x - (viewSize.width - edge) }
         else if x < edge { origin.x += edge - x }
+        settle()
     }
 
     // MARK: typing on the paper

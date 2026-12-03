@@ -20,6 +20,8 @@ final class BannerRenderer: UIPrintPageRenderer {
     var strip: PrintPlan?
     /// The plan the last page count was worked out from.
     private(set) var used: PrintPlan?
+    /// The print screen has gone, so the pages drawn now are for the printer, not the preview.
+    var printing = false
 
     init(_ layout: Layout) { self.layout = layout; super.init() }
 
@@ -70,8 +72,9 @@ final class BannerRenderer: UIPrintPageRenderer {
             ctx.scaleBy(x: 72 * s, y: 72 * s)
         }
         ctx.setShouldAntialias(false)
-        // an ImageWriter's ribbon gets its pure inks; every other printer gets the colours on screen
-        layout.draw(in: ctx, forPrint: ribbon)
+        // An ImageWriter's ribbon is sent its pure inks, which look garish on a screen, so the
+        // preview keeps the colours the app shows; every other printer gets those colours too.
+        layout.draw(in: ctx, forPrint: ribbon && printing)
         ctx.restoreGState()
     }
 }
@@ -86,8 +89,28 @@ func paperName(_ long: CGFloat, _ short: CGFloat) -> String {
 /// One trip to the print screen.
 final class PrintJob: NSObject, UIPrintInteractionControllerDelegate {
     let renderer: BannerRenderer
-    init(_ layout: Layout) { renderer = BannerRenderer(layout) }
+    let strips: Bool            // print one long strip where the printer has continuous or roll paper
+    init(_ layout: Layout, strips: Bool) { renderer = BannerRenderer(layout); self.strips = strips }
     @MainActor static var current: PrintJob?
+
+    /// The print screen offers the printer's papers. Left to itself it takes Letter even when the
+    /// printer has continuous paper, so the strip is asked for here, unless sheets were chosen.
+    func printInteractionController(_ c: UIPrintInteractionController, choosePaper list: [UIPrintPaper]) -> UIPrintPaper {
+        let rolls = list.filter(PrintJob.isRoll)
+        if strips, let roll = rolls.first { return roll }
+        let sheets = list.filter { !PrintJob.isRoll($0) }
+        return UIPrintPaper.bestPaper(forPageSize: CGSize(width: 612, height: 792), withPapersFrom: sheets.isEmpty ? list : sheets)
+    }
+    /// Continuous or roll paper: the print screen gives it a "roll" name and a length far past
+    /// any cut sheet's.
+    static func isRoll(_ paper: UIPrintPaper) -> Bool {
+        let size = paper.paperSize
+        return String(describing: paper).contains("roll_") || size.height > 3 * size.width
+    }
+
+    /// The print screen draws its preview pages as jobs of their own, so a job starting says
+    /// nothing. The pages are drawn once more for the printer after the screen has gone.
+    func printInteractionControllerWillDismissPrinterOptions(_ c: UIPrintInteractionController) { renderer.printing = true }
 
     /// A printer with a roll asks how much to cut off: the banner's length.
     func printInteractionController(_ c: UIPrintInteractionController, cutLengthFor paper: UIPrintPaper) -> CGFloat {
@@ -97,10 +120,11 @@ final class PrintJob: NSObject, UIPrintInteractionControllerDelegate {
     }
 }
 
-/// Opens the system's print screen for the banner. `done` gets the plan that was printed, or nil
-/// if nothing was.
-@MainActor func printBanner(_ banner: Banner, done: @escaping (PrintPlan?) -> Void) {
-    let job = PrintJob(Layout(banner))
+/// Opens the system's print screen for the banner. With `strips` it goes on continuous or roll
+/// paper as one strip where the printer has that; without, always on sheets. `done` gets the
+/// plan that was printed, or nil if nothing was.
+@MainActor func printBanner(_ banner: Banner, strips: Bool, done: @escaping (PrintPlan?) -> Void) {
+    let job = PrintJob(Layout(banner), strips: strips)
     let info = UIPrintInfo.printInfo()
     info.jobName = banner.text
     info.outputType = banner.mono ? .grayscale : .general
@@ -126,6 +150,7 @@ final class PrintJob: NSObject, UIPrintInteractionControllerDelegate {
         renderer.strip = plan
         page.size = plan.stripPage ?? paper
     }
+    renderer.printing = true
     renderer.setValue(NSValue(cgRect: page), forKey: "paperRect")
     renderer.setValue(NSValue(cgRect: page.insetBy(dx: margin, dy: roll ? 0 : margin)), forKey: "printableRect")
     UIGraphicsBeginPDFContextToFile(url.path, page, nil)
