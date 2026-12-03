@@ -27,6 +27,10 @@ swift run Bannerama
 
 ## Fonts
 
-The font menu uses fonts that come with macOS. If a file named `Fonts/apple.json` sits beside
-the package, the app also offers the bitmap fonts in it. That file is not part of this
-repository.
+The font menu leads with the classic Mac bitmap fonts: Chicago, Geneva, New York, Monaco,
+San Francisco, Athens, London, Los Angeles and Venice. The Cairo and Mobile picture fonts
+appear as pictures for the banner's ends. They are in `Fonts/apple.json`, decoded from the
+fonts that shipped with Apple's System 6.0.8 and Mac OS 8.1. Those fonts are Apple's, not
+part of this project's own work.
+
+The rest of the menu uses fonts that come with macOS.

@@ -1,5 +1,5 @@
 // The classic Mac bitmap fonts (Chicago, Geneva, New York, Monaco), read at launch from
-// Fonts/apple.json beside the package if it is there. That file stays out of the repository:
+// Fonts/apple.json beside the package if it is there. They were decoded from Apple system disks:
 // the fonts are Apple's.
 import Foundation
 
