@@ -1,0 +1,62 @@
+<?xml version='1.0' encoding='utf-8'?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+  <channel>
+    <title>Bannerama</title>
+    <link>https://github.com/wr/bannerama</link>
+    <description>Bannerama updates</description>
+    <language>en</language>
+    <item>
+      <title>Bannerama 0.1</title>
+      <pubDate>Thu, 03 Dec 2026 21:49:08 +0000</pubDate>
+      <sparkle:shortVersionString>0.1</sparkle:shortVersionString>
+      <sparkle:version>7</sparkle:version>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description>&lt;!DOCTYPE html&gt;
+&lt;html lang="en" dir="ltr"&gt;
+&lt;head&gt;
+&lt;meta charset="utf-8"&gt;
+&lt;title&gt;Bannerama 0.1&lt;/title&gt;
+&lt;style&gt;
+:root { color-scheme: light dark; }
+body {
+  font: -apple-system-body, -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 16px 18px;
+  color: #1d1d1f;
+  background: transparent;
+}
+h1 { font-size: 17px; margin: 0 0 8px; }
+h2 { font-size: 15px; margin: 16px 0 6px; }
+h3 { font-size: 13px; margin: 12px 0 4px; }
+p { margin: 6px 0; }
+ul { margin: 6px 0; padding-left: 20px; }
+li { margin: 3px 0; }
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  background: rgba(0, 0, 0, 0.06);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+a { color: #0a7aff; }
+@media (prefers-color-scheme: dark) {
+  body { color: #f5f5f7; }
+  code { background: rgba(255, 255, 255, 0.12); }
+  a { color: #4aa3ff; }
+}
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;h2&gt;New&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;The first release: type a banner, put a picture at each end, and print it on fanfold paper, roll paper or cut sheets.&lt;/li&gt;
+&lt;li&gt;Bannerama checks for new versions by itself. You can also choose Bannerama &amp;gt; Check for Updates.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+</description>
+      <enclosure url="https://github.com/wr/bannerama/releases/download/v0.1/Bannerama.dmg" type="application/octet-stream" length="2893744" sparkle:edSignature="50hrOz06SD7eEkldUjCW9ORn35j8zT9MBFHxmjXZWtao50nEHWYocMeV4LJ96mgl187YdZy/9PY0FYgC67ZWBw==" />
+    </item>
+  </channel>
+</rss>
