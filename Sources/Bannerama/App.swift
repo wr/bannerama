@@ -14,7 +14,10 @@ struct BanneramaApp: App {
         }
         .defaultSize(width: 1280, height: 620)
         .windowToolbarStyle(.unified)
-        .commands { CommandGroup(replacing: .newItem) { } }
+        .commands {
+            CommandGroup(replacing: .newItem) { }
+            CommandGroup(after: .appInfo) { CheckForUpdatesCommand() }
+        }
     }
 }
 
@@ -22,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ n: Notification) {
         NSApp.setActivationPolicy(.regular)          // run from `swift run`, with no app bundle
         NSApp.activate(ignoringOtherApps: true)
+        _ = Updater.shared                           // starts the scheduled update checks
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
             NSApp.activate(ignoringOtherApps: true)
             NSApp.windows.first { $0.isVisible }?.makeKeyAndOrderFront(nil)
