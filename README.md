@@ -52,6 +52,32 @@ holds. Printing as one strip on continuous or roll paper has not been tried on a
 The drawing, the paper and most of the window are shared: they are in `Sources/Bannerama`. The
 Mac's own window is `Sources/Bannerama/App.swift`, and the iPhone and iPad's is in `iOS`.
 
+## Cut a release
+
+A release of the Mac app is `dist/Bannerama.dmg`: a disk image holding the app, signed with a Developer ID
+certificate and notarized (checked by Apple), so it opens on any Mac with macOS 26, Apple
+silicon or Intel.
+
+Set up once:
+
+1. Put a "Developer ID Application" certificate in the login keychain.
+2. Save notary credentials in the keychain under the name `AC_PASSWORD`, with
+   `xcrun notarytool store-credentials AC_PASSWORD`.
+3. Run `brew install create-dmg`.
+
+Then, with everything committed, give the script the version number:
+
+```bash
+Tools/release.sh 0.1
+```
+
+It builds, signs, notarizes and staples the app, wraps it in the DMG, does the same for the
+DMG, and checks that Gatekeeper accepts both. It takes a few minutes, mostly waiting for
+Apple. It publishes nothing: `dist/` is not kept in git, and the DMG is yours to hand out.
+
+To try the script without sending anything to Apple, add `--no-notarize`. That DMG is only
+for testing: other Macs will refuse it.
+
 ## Fonts
 
 The font menu leads with the classic Mac bitmap fonts: Chicago, Geneva, New York, Monaco,
