@@ -34,3 +34,11 @@ fonts that shipped with Apple's System 6.0.8 and Mac OS 8.1. Those fonts are App
 part of this project's own work.
 
 The rest of the menu uses fonts that come with macOS.
+
+## License
+
+Copyright © 2026 Wells Riley.
+
+Bannerama's code and its own pictures are licensed under [GPL-3.0-or-later](./LICENSE).
+
+The fonts in [`Fonts/apple.json`](./Fonts/apple.json) belong to Apple and are not covered by that license. Apple keeps all rights to them, and no license to them is granted here.
