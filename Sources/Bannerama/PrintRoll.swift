@@ -1,0 +1,240 @@
+// Watch It Print: a banner worked out the way an ImageWriter lays it down. The head sweeps
+// across the paper's width eight dots at a time, once for each ink on the ribbon that the band
+// needs, and the paper steps on by one band. The picture (WatchPrint.swift) and the sound
+// (PrinterSound.swift) both read this, so they stay in step.
+import CoreGraphics
+import Foundation
+
+/// The four inks on a color ribbon, as bits. They go down lightest first, so a dark ink never
+/// dirties a light one: orange is yellow then red, green is yellow then blue, purple is red
+/// then blue.
+enum Ribbon {
+    static let yellow: UInt8 = 1, magenta: UInt8 = 2, cyan: UInt8 = 4, black: UInt8 = 8
+    static let order: [UInt8] = [yellow, magenta, cyan, black]
+    /// How the inks laid down so far look on the paper.
+    static func ink(_ bits: UInt8) -> Ink? {
+        if bits == 0 { return nil }
+        if bits & black != 0 { return .black }
+        switch bits {
+        case yellow: return .yellow
+        case magenta: return .magenta
+        case cyan: return .cyan
+        case yellow | magenta: return .orange
+        case yellow | cyan: return .green
+        case magenta | cyan: return .violet
+        default: return .black
+        }
+    }
+}
+
+/// One thing the printer does, from `t0` to `t1` in seconds at real speed.
+struct PrintStep {
+    enum Kind: UInt8 { case rest, feed, seek, ribbon, print }
+    var kind: Kind
+    var band: Int32             // the band under the head; every band before it is finished
+    var done: UInt8             // the inks already down in this band
+    var ink: UInt8              // the ink on the ribbon in front of the pins
+    var x0: Float, x1: Float    // the head, in inches from the banner's top edge
+    var feed0: Float, feed1: Float   // how far along the banner the head's line is, in inches
+    var t0: Double, t1: Double
+}
+
+/// Where everything is at one moment.
+struct PrintMoment {
+    var band = 0
+    var done: UInt8 = 0
+    var ink: UInt8 = Ribbon.black
+    var head: Float = 0
+    var from: Float = 0         // where this sweep began
+    var feed: Float = 0
+    var printing = false
+}
+
+final class PrintRoll {
+    // how fast the printer goes at real speed
+    static let printSpeed: Float = 9        // inches a second across the paper, pins firing
+    static let seekSpeed: Float = 20        // without
+    static let lineFeed = 0.075             // seconds to step the paper on one band
+    static let formFeed: Float = 5          // inches a second when the paper runs through
+    static let ribbonShift = 0.11           // seconds to bring another ink in front of the pins
+    static let tile = 512                   // the finished picture is drawn in pieces this many pixels long
+
+    let layout: Layout
+    let paper: PaperShape
+    let ppi: CGFloat
+    let width: Int, height: Int             // pixels along the banner and across it
+    /// Which inks each pixel takes, a row at a time from the banner's top edge.
+    let mask: UnsafeMutablePointer<UInt8>
+    /// The pixel column each band starts at, and one more for the end of the last.
+    let bandStart: UnsafeMutablePointer<Int32>
+    let bandCount: Int
+    let steps: UnsafeMutablePointer<PrintStep>
+    let stepCount: Int
+    let total: Double                       // seconds for the whole banner at real speed
+    /// The finished banner with nothing behind it, cut into pieces along its length.
+    let tiles: [CGImage]
+
+    deinit { mask.deallocate(); bandStart.deallocate(); steps.deallocate() }
+
+    init(_ layout: Layout) {
+        self.layout = layout
+        paper = .fanfold(layout)
+        // 8 pixels to a cell; half that for a banner too long to hold at once
+        let ppi: CGFloat = layout.length * 64 > 16000 ? 32 : 64
+        self.ppi = ppi
+        let W = max(1, Int((layout.length * ppi).rounded())), H = Int((layout.height * ppi).rounded())
+        width = W; height = H
+
+        // the banner in the pure inks a printer is sent, to tell which ribbon inks each pixel takes
+        let ctx = makeContext(width: W, height: H, scale: ppi)
+        layout.draw(in: ctx, forPrint: true)
+        let px = ctx.data!.assumingMemoryBound(to: UInt8.self), stride = ctx.bytesPerRow
+        mask = .allocate(capacity: W * H)
+        for y in 0..<H {
+            for x in 0..<W {
+                let p = px + y * stride + x * 4
+                let a = Int(p[3])
+                var bits: UInt8 = 0
+                if a >= 128 {
+                    let half = a / 2
+                    let c = Int(p[0]) < half, m = Int(p[1]) < half, yl = Int(p[2]) < half
+                    bits = c && m && yl ? Ribbon.black
+                        : (c ? Ribbon.cyan : 0) | (m ? Ribbon.magenta : 0) | (yl ? Ribbon.yellow : 0)
+                    if bits == 0 { bits = Ribbon.black }      // ink of some kind was drawn here
+                }
+                mask[y * W + x] = bits
+            }
+        }
+
+        // bands eight dots deep at 72 to the inch, each starting on a whole pixel
+        let bandPx = Double(ppi) * 8 / 72
+        let n = Int((Double(W) / bandPx).rounded(.up))
+        bandCount = n
+        bandStart = .allocate(capacity: n + 1)
+        for b in 0...n { bandStart[b] = Int32(min(W, Int((Double(b) * bandPx).rounded()))) }
+
+        // the same pixels as they look on paper, with a faint seam where each pass began
+        var shades = [(UInt8, UInt8, UInt8)](repeating: (0, 0, 0), count: 16)
+        for bits in 1..<16 {
+            let ink = Ribbon.ink(UInt8(bits))!
+            shades[bits] = (UInt8(ink.r * 255), UInt8(ink.g * 255), UInt8(ink.b * 255))
+        }
+        var seam = [Bool](repeating: false, count: W)
+        for b in 0..<n where Int(bandStart[b]) < W { seam[Int(bandStart[b])] = true }
+        for y in 0..<H {
+            for x in 0..<W {
+                let p = px + y * stride + x * 4
+                let bits = Int(mask[y * W + x])
+                if bits == 0 { p[0] = 0; p[1] = 0; p[2] = 0; p[3] = 0; continue }
+                var (r, g, b) = shades[bits]
+                if seam[x] { r = r + (255 - r) / 6; g = g + (255 - g) / 6; b = b + (255 - b) / 6 }
+                p[0] = r; p[1] = g; p[2] = b; p[3] = 255
+            }
+        }
+        let whole = ctx.makeImage()!
+        // each piece runs one pixel into the next, so no hairline shows where they meet
+        tiles = Swift.stride(from: 0, to: W, by: PrintRoll.tile).compactMap {
+            whole.cropping(to: CGRect(x: $0, y: 0, width: min(PrintRoll.tile + 1, W - $0), height: H))
+        }
+
+        // where each ink starts and stops across every band, so the head goes no further than it must
+        var list: [PrintStep] = []
+        var t = 0.0, head: Float = 0, ribbon = Ribbon.black
+        let scale = Float(ppi)
+        let starts = bandStart, mask = mask
+        func feedAt(_ b: Int) -> Float { Float(starts[min(n, b + 1)]) / scale }
+        var feed = Float(Fanfold.lead - PaperShape.fanfold(layout).start)   // an inch of paper is past the head to begin with
+        func add(_ kind: PrintStep.Kind, band: Int, done: UInt8, to x: Float? = nil, feedTo: Float? = nil, _ seconds: Double) {
+            list.append(PrintStep(kind: kind, band: Int32(band), done: done, ink: ribbon, x0: head, x1: x ?? head,
+                                  feed0: feed, feed1: feedTo ?? feed, t0: t, t1: t + seconds))
+            t += seconds; head = x ?? head; feed = feedTo ?? feed
+        }
+        add(.rest, band: 0, done: 0, 0.4)
+        add(.feed, band: 0, done: 0, feedTo: feedAt(0), Double((feedAt(0) - feed) / PrintRoll.formFeed) + 0.1)
+        for b in 0..<n {
+            let c0 = Int(starts[b]), c1 = Int(starts[b + 1])
+            var lo = [Int](repeating: Int.max, count: 9), hi = [Int](repeating: -1, count: 9)
+            for y in 0..<H {
+                var any: UInt8 = 0
+                for x in c0..<c1 { any |= mask[y * W + x] }
+                for ink in Ribbon.order where any & ink != 0 { lo[Int(ink)] = min(lo[Int(ink)], y); hi[Int(ink)] = y }
+            }
+            var done: UInt8 = 0
+            for ink in Ribbon.order where hi[Int(ink)] >= 0 {
+                if ribbon != ink { ribbon = ink; add(.ribbon, band: b, done: done, PrintRoll.ribbonShift) }
+                let a = Float(lo[Int(ink)]) / scale, z = Float(hi[Int(ink)] + 1) / scale
+                let (from, to) = abs(head - a) <= abs(head - z) ? (a, z) : (z, a)     // start from the nearer end
+                if abs(head - from) > 0.02 {
+                    add(.seek, band: b, done: done, to: from, Double(abs(head - from) / PrintRoll.seekSpeed) + 0.04)
+                }
+                add(.print, band: b, done: done, to: to, Double(abs(to - from) / PrintRoll.printSpeed) + 0.03)
+                done |= ink
+            }
+            if b < n - 1 { add(.feed, band: b + 1, done: 0, feedTo: feedAt(b + 1), PrintRoll.lineFeed) }
+        }
+        // the head goes home and the end of the banner runs clear of the printer
+        if head > 0.02 { add(.seek, band: n, done: 0, to: 0, Double(head / PrintRoll.seekSpeed) + 0.04) }
+        add(.feed, band: n, done: 0, feedTo: feed + 2.5, Double(2.5 / PrintRoll.formFeed) + 0.1)
+        stepCount = list.count
+        steps = .allocate(capacity: list.count)
+        steps.initialize(from: list, count: list.count)
+        total = t
+    }
+
+    /// The step going on at `t`, or `stepCount` when the banner is finished.
+    func index(at t: Double) -> Int {
+        var lo = 0, hi = stepCount
+        while lo < hi {
+            let mid = (lo + hi) / 2
+            if steps[mid].t1 <= t { lo = mid + 1 } else { hi = mid }
+        }
+        return lo
+    }
+
+    func moment(at t: Double) -> PrintMoment {
+        let i = index(at: t)
+        guard i < stepCount else {
+            let s = steps[stepCount - 1]
+            return PrintMoment(band: bandCount, done: 0, ink: s.ink, head: s.x1, from: s.x1, feed: s.feed1, printing: false)
+        }
+        let s = steps[i]
+        let u = Float(max(0, min(1, (t - s.t0) / (s.t1 - s.t0))))
+        let ease = u * u * (3 - 2 * u)
+        // a sweep runs at a steady speed; a move without printing, and the paper, start and stop gently
+        let head = s.x0 + (s.x1 - s.x0) * (s.kind == .print ? u : ease)
+        return PrintMoment(band: Int(s.band), done: s.done, ink: s.ink, head: head, from: s.x0,
+                           feed: s.feed0 + (s.feed1 - s.feed0) * ease, printing: s.kind == .print)
+    }
+
+    /// How much of the band's depth takes `ink` where the head is, from 0 to 1: how many pins fire.
+    @inline(__always) func pins(band: Int, ink: UInt8, at x: Float) -> Float {
+        guard band >= 0, band < bandCount else { return 0 }
+        let row = max(0, min(height - 1, Int(x * Float(ppi))))
+        let c0 = Int(bandStart[band]), c1 = Int(bandStart[band + 1])
+        guard c1 > c0 else { return 0 }
+        var n = 0
+        let p = mask + row * width
+        for c in c0..<c1 where p[c] & ink != 0 { n += 1 }
+        return Float(n) / Float(c1 - c0)
+    }
+
+    /// One band with only `inks` laid down, for the band the head is working on.
+    func bandImage(_ band: Int, inks: UInt8) -> CGImage? {
+        guard band >= 0, band < bandCount else { return nil }
+        let c0 = Int(bandStart[band]), c1 = Int(bandStart[band + 1])
+        guard c1 > c0 else { return nil }
+        let w = c1 - c0
+        guard let ctx = CGContext(data: nil, width: w, height: height, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        let px = ctx.data!.assumingMemoryBound(to: UInt8.self)
+        for y in 0..<height {
+            for x in 0..<w {
+                let p = px + (y * w + x) * 4
+                guard let ink = Ribbon.ink(mask[y * width + c0 + x] & inks) else { p[0] = 0; p[1] = 0; p[2] = 0; p[3] = 0; continue }
+                p[0] = UInt8(ink.r * 255); p[1] = UInt8(ink.g * 255); p[2] = UInt8(ink.b * 255); p[3] = 255
+            }
+        }
+        return ctx.makeImage()
+    }
+}

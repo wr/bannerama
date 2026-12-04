@@ -84,6 +84,7 @@ struct ContentView: View {
     @State private var origin = CGPoint.zero            // where the banner's top-left corner sits in the canvas
     @State private var viewSize = CGSize.zero
     @State private var scrolling = env["BANNERAMA_SCROLL"] != nil
+    @State private var watching = env["BANNERAMA_WATCH"] != nil     // Watch It Print is showing
     @State private var caret = (env["BANNERAMA_TEXT"] ?? Banner().text).count   // typing goes in before this character
     @State private var anchor: Int? = env["BANNERAMA_SELECT"].flatMap { Int($0) }   // the other end of the selection, if any
     @State private var typing = false                   // the paper has the keyboard
@@ -95,7 +96,10 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            if scrolling, let paper {
+            if watching {
+                WatchPrint(banner: banner) { withAnimation { watching = false } }
+                    .transition(.opacity)
+            } else if scrolling, let paper {
                 Marquee(image: paper) { scrolling = false }
                     .transition(.opacity)
             } else {
@@ -147,12 +151,17 @@ struct ContentView: View {
                     .labelStyle(.titleAndIcon)
                     .help("A new look for the same words")
                     .keyboardShortcut("t")
-                Button { withAnimation { scrolling.toggle() } } label: {
+                Button { withAnimation { watching = false; scrolling.toggle() } } label: {
                     Label(scrolling ? "Stop" : "Scrolling Preview", systemImage: scrolling ? "stop.fill" : "play.fill")
                 }
                 .help("Run the banner past like a marquee")
                 .keyboardShortcut("r")
                 ShareMenu(banner: banner)
+                Button { withAnimation { scrolling = false; showPrint = false; watching.toggle() } } label: {
+                    Label(watching ? "Stop" : "Watch It Print", systemImage: watching ? "stop.fill" : "printer.dotmatrix.fill")
+                }
+                .help("Watch and hear the banner come out of a dot matrix printer")
+                .keyboardShortcut("w", modifiers: [.command, .shift])
             }
             ToolbarSpacer(.fixed)
             ToolbarItem(placement: .primaryAction) {
@@ -168,7 +177,7 @@ struct ContentView: View {
                 .help("The printer, which decides the paper the banner is shown on")
             }
             ToolbarItem(placement: .primaryAction) {
-                Button { withAnimation(.snappy(duration: 0.25)) { scrolling = false; showPrint.toggle() } } label: {
+                Button { withAnimation(.snappy(duration: 0.25)) { scrolling = false; watching = false; showPrint.toggle() } } label: {
                     Label("Print", systemImage: "printer.fill")
                 }
                 .labelStyle(.titleAndIcon)

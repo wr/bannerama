@@ -46,6 +46,7 @@ struct ContentView: View {
     @State private var origin = CGPoint.zero            // where the banner's top-left corner sits in the canvas
     @State private var viewSize = CGSize.zero
     @State private var scrolling = env["BANNERAMA_SCROLL"] != nil
+    @State private var watching = env["BANNERAMA_WATCH"] != nil     // Watch It Print is showing
     @State private var caret = (env["BANNERAMA_TEXT"] ?? Banner().text).count
     @State private var anchor: Int?
     @State private var typing = false                   // the paper has the keyboard
@@ -59,7 +60,10 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            if scrolling, let paper {
+            if watching {
+                WatchPrint(banner: banner) { withAnimation { watching = false } }
+                    .transition(.opacity)
+            } else if scrolling, let paper {
                 Marquee(image: paper) { withAnimation { scrolling = false } }
                     .ignoresSafeArea()
                     .transition(.opacity)
@@ -92,15 +96,19 @@ struct ContentView: View {
                     Label("Surprise Me", systemImage: "wand.and.sparkles")
                 }
                 .keyboardShortcut("t")
-                Button { dropKeyboard(); withAnimation { scrolling.toggle() } } label: {
+                Button { dropKeyboard(); withAnimation { watching = false; scrolling.toggle() } } label: {
                     Label(scrolling ? "Stop" : "Scrolling Preview", systemImage: scrolling ? "stop.fill" : "play.fill")
                 }
                 .keyboardShortcut("r")
                 ShareMenu(banner: banner)
+                Button { dropKeyboard(); withAnimation { scrolling = false; watching.toggle() } } label: {
+                    Label(watching ? "Stop" : "Watch It Print", systemImage: watching ? "stop.fill" : "printer.dotmatrix.fill")
+                }
+                .keyboardShortcut("w", modifiers: [.command, .shift])
             }
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
             ToolbarItem(placement: .topBarTrailing) {
-                Button { dropKeyboard(); scrolling = false; showPrint = true } label: {
+                Button { dropKeyboard(); scrolling = false; watching = false; showPrint = true } label: {
                     Label("Print", systemImage: "printer.fill")
                 }
                 .buttonStyle(.glassProminent)
