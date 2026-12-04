@@ -5,7 +5,8 @@
 //     the picture break it up and lower its pitch;
 //   - the carriage motor holds one loud, steady note, 796 Hz, for as long as the head crosses
 //     at print speed, and makes only a rush of noise when it dashes over blank paper;
-//   - the paper feed motor is a rough 234 Hz with strong overtones.
+//   - the paper feed motor is a clean, steady 234 Hz hum with strong overtones and almost
+//     nothing above 2500 Hz: a whir, with a little paper hiss under it.
 // Around them: the thump when the head stops, and the clunk of the ribbon bringing up another ink.
 import AVFoundation
 import Foundation
@@ -113,7 +114,7 @@ final class PrinterVoice {
         let pinStep = Double(PrintRoll.pinClock) * pitch / rate
         let n = job.stepCount, steps = job.steps
         for i in 0..<count {
-            var moving: Float = 0, singing: Float = 0
+            var moving: Float = 0, singing: Float = 0, feeding: Float = 0
             if step > 0 {
                 t += step
                 while index < n, t >= steps[index].t1 {
@@ -146,9 +147,7 @@ final class PrinterVoice {
                     case .seek:
                         moving = PrintRoll.seekSpeed * sin(Float.pi * u)
                     case .feed:
-                        // the feed motor's steps: 234 a second, one band or a whole sheet
-                        tickPhase += 234 * pitch / rate
-                        if tickPhase >= 1 { tickPhase -= 1; tick = 1 }
+                        feeding = 1
                     default: break
                     }
                 }
@@ -156,7 +155,7 @@ final class PrinterVoice {
             // the pins: a burst of noise and a click for each column, through the head and the case
             let hit = 0.2 * pinLevel * noise() + pinClick
             pinClick = 0; pinLevel *= pinDecay
-            let pins = 0.9 * hit + 3.0 * headA.run(hit) + 4.2 * headB.run(hit) + 3.2 * headC.run(hit) + 1.2 * caseRing.run(hit)
+            let pins = 0.45 * hit + 2.3 * headA.run(hit) + 2.9 * headB.run(hit) + 1.7 * headC.run(hit) + 1.0 * caseRing.run(hit)
             // the carriage motor: one steady note while the head crosses at print speed, with its
             // octave over it, and a rush of noise with no note when the head dashes or turns
             carriage += (moving - carriage) * 0.004
@@ -173,10 +172,14 @@ final class PrinterVoice {
             clunkPhase += 430 / rate
             let shift = clunk * (0.3 * sin(Float(clunkPhase * 2 * Double.pi)) + 0.25 * clunk * clunk * noise())
             clunk *= clunkDecay
-            // the paper's ratchet
-            let knock = tick * noise()
-            tick *= tickDecay
-            let paper = 0.4 * knock + 9 * feedC.run(knock) + 5 * feedA.run(knock) + 3 * feedB.run(knock)
+            // the paper feed motor: a steady hum at 234 Hz with the overtones a real one has, coming
+            // in and out smoothly, and a little hiss of paper under it
+            tick += (feeding - tick) * 0.0015
+            tickPhase += 234 * pitch / rate
+            if tickPhase >= 1 { tickPhase -= 1 }
+            let hum = Float(tickPhase * 2 * Double.pi)
+            let whir = sin(hum) + 0.5 * sin(2 * hum) + 0.55 * sin(3 * hum) + 0.15 * sin(4 * hum) + 0.14 * sin(5 * hum) + 0.25 * sin(6 * hum)
+            let paper = tick * (0.085 * whir + 0.12 * feedB.run(noise()))
             gain += (heardGain - gain) * 0.002
             out[i] = tanh((pins + motor + stop + shift + paper) * 0.55 * gain)
         }
