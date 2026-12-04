@@ -32,7 +32,7 @@ struct BanneramaApp: App {
 
 /// The paper the banner is shown on. On a Mac the chosen printer decides it; an iPhone only
 /// learns the printer in the print screen, so it is chosen here and corrected after a print.
-enum PaperChoice: String { case fanfold, roll, sheets }
+enum PaperChoice: String { case fanfold, roll, sheets, receipt }
 
 struct ContentView: View {
     @State private var banner = WorkingBanner.load()    // the banner from last time: see Files.swift
@@ -55,6 +55,7 @@ struct ContentView: View {
     @AppStorage("paper") private var choice = PaperChoice.fanfold
     @State private var sheet: (paper: CGSize, margin: CGFloat, name: String)?   // the sheets the last printer took
     @State private var roll: (width: CGFloat, printable: CGFloat)?              // the roll the last printer took
+    @AppStorage(ReceiptPaper.key) private var receiptWidth = ReceiptPaper.mm58.rawValue   // the receipt printer's roll
 
     var body: some View {
         ZStack {
@@ -133,6 +134,7 @@ struct ContentView: View {
             // what prints has no room for an empty second line, so the paper does not show one either
             if showPrint { closeEmptyLine() }
         }
+        .onChange(of: receiptWidth) { refresh(); withAnimation(.easeOut(duration: 0.2)) { fit() } }
         .onChange(of: caret) { showCaret() }
         .onChange(of: layout.length) { settle(); showCaret() }
         .onChange(of: viewSize) { old, new in
@@ -180,6 +182,8 @@ struct ContentView: View {
             return .onFanfold(L)
         case .fanfold:
             return .onFanfold(L)
+        case .receipt:
+            return ReceiptPaper.chosen.plan(L)
         case .sheets:
             if let sheet { return .onSheets(L, paper: sheet.paper, margin: sheet.margin, name: sheet.name) }
             // until a printer says otherwise: Letter where it is the usual paper, A4 everywhere else
@@ -452,6 +456,7 @@ struct PrintSheet: View {
     let canPrint: Bool
     let print: () -> Void
     @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var receipt = ReceiptPrinters.shared
 
     var body: some View {
         let facts = describe(plan, layout)
@@ -462,6 +467,7 @@ struct PrintSheet: View {
                         Text("Fanfold").tag(PaperChoice.fanfold)
                         if hasRoll { Text("Roll").tag(PaperChoice.roll) }
                         Text("Sheets").tag(PaperChoice.sheets)
+                        Text("Receipt").tag(PaperChoice.receipt)
                     }
                     .pickerStyle(.segmented)
                     LabeledContent("Paper", value: facts.paper)
@@ -469,6 +475,7 @@ struct PrintSheet: View {
                 } footer: {
                     Text("Choose the paper in your printer. If the printer turns out to hold something else, the banner is fitted to that.")
                 }
+                if choice == .receipt { ReceiptSections() }
                 Section(facts.heading) {
                     ForEach(Array(facts.steps.enumerated()), id: \.offset) { i, step in
                         Label(step, systemImage: "\(i + 1).circle")
@@ -482,7 +489,12 @@ struct PrintSheet: View {
                     Button("Close", systemImage: "xmark") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
+                    if choice == .receipt {
+                        // straight to the Bluetooth printer, with no system print screen
+                        Button("Print") { receipt.print(layout.banner) }.disabled(!canPrint || !receipt.canPrint)
+                    } else {
                     Button("Print", action: print).disabled(!canPrint)
+                    }
                 }
             }
         }
