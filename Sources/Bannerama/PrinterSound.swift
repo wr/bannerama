@@ -213,8 +213,9 @@ final class PrinterSound {
     func start() {
         guard engine == nil else { return }
         #if os(iOS)
-        // with whatever else is playing, and quiet when the phone's ringer is switched off
-        try? AVAudioSession.sharedInstance().setCategory(.ambient)
+        // With whatever else is playing. It sounds even when the phone is set to silent: the sound
+        // is the point of this preview, and its own speaker button turns it off.
+        try? AVAudioSession.sharedInstance().setCategory(.playback, options: .mixWithOthers)
         try? AVAudioSession.sharedInstance().setActive(true)
         #endif
         let engine = AVAudioEngine()
