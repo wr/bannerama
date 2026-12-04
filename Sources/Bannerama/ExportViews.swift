@@ -192,6 +192,7 @@ struct ExportAccessory: View {
         var b = Banner(mono: env["BANNERAMA_MONO"] != nil)
         if let t = env["BANNERAMA_TEXT"] { b.text = t }
         if let f = env["BANNERAMA_FONT"] { b.font = f }
+        b = b.with(env)                      // a second line, its split and where it sits
         let url = URL(fileURLWithPath: path)
         let s = ExportSettings(look: env["BANNERAMA_LOOK"] == "banner" ? .bannerOnly : .onPaper,
                                clear: env["BANNERAMA_CLEAR"] != nil,
