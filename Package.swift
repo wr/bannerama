@@ -16,5 +16,6 @@ let package = Package(
             // so the app finds Sparkle.framework where Tools/bundle.sh puts it, in Contents/Frameworks
             linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
         ),
+        .testTarget(name: "BanneramaTests", dependencies: ["Bannerama"], swiftSettings: [.swiftLanguageMode(.v5)]),
     ]
 )

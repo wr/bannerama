@@ -34,7 +34,8 @@ struct BanneramaApp: App {
 enum PaperChoice: String { case fanfold, roll, sheets }
 
 struct ContentView: View {
-    @State private var banner = { var b = Banner(mono: env["BANNERAMA_MONO"] != nil); if let t = env["BANNERAMA_TEXT"] { b.text = t }; return b }()
+    @State private var banner = WorkingBanner.load()    // the banner from last time: see Files.swift
+    @State private var history = BannerHistory()        // for Undo: see BannerUndo.swift
     @State private var paper: CGImage?
     @State private var layout = Layout(Banner())
     @State private var shape = PaperShape.fanfold(Layout(Banner()))
@@ -114,6 +115,8 @@ struct ContentView: View {
             .presentationDetents(room == .regular ? [.large] : [.medium, .large])
         }
         .onChange(of: banner, initial: true) { refresh() }
+        .modifier(BannerUndo(banner: $banner, caret: $caret, anchor: $anchor, history: history))
+        .modifier(BannerFiles(banner: banner) { b in anchor = nil; caret = b.text.count; banner = b; fit(Layout(b)) })
         .onChange(of: choice) {
             refresh()
             withAnimation(.easeOut(duration: 0.2)) { fit() }

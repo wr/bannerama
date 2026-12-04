@@ -9,19 +9,24 @@ let env = ProcessInfo.processInfo.environment
 struct BanneramaApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
     var body: some Scene {
-        WindowGroup {
-            ContentView().frame(minWidth: 980, minHeight: 560)
+        // each banner is a file with a window of its own: see BannerDocument.swift
+        DocumentGroup(newDocument: { BannerDocument() }) { file in
+            ContentView(banner: file.$document.banner, history: file.document.history, file: file.fileURL)
+                .frame(minWidth: 980, minHeight: 560)
         }
         .defaultSize(width: 1280, height: 620)
         .windowToolbarStyle(.unified)
         .commands {
-            CommandGroup(replacing: .newItem) { }
             CommandGroup(after: .appInfo) { CheckForUpdatesCommand() }
         }
     }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationWillFinishLaunching(_ n: Notification) {
+        // open onto a new banner, as the app always has, not onto the system's list of files
+        UserDefaults.standard.register(defaults: ["NSShowAppCentricOpenPanelInsteadOfUntitledFile": false])
+    }
     func applicationDidFinishLaunching(_ n: Notification) {
         NSApp.setActivationPolicy(.regular)          // run from `swift run`, with no app bundle
         NSApp.activate(ignoringOtherApps: true)
@@ -61,7 +66,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 // MARK: the window
 
 struct ContentView: View {
-    @State private var banner = { var b = Banner(mono: env["BANNERAMA_MONO"] != nil); if let t = env["BANNERAMA_TEXT"] { b.text = t }; return b }()
+    @Binding var banner: Banner                         // the window's file: see BannerDocument.swift
+    let history: BannerHistory                          // for Undo: see BannerUndo.swift
+    var file: URL?                                      // where the banner is saved, once it is
     @State private var paper: CGImage?
     @State private var layout = Layout(Banner())
     @State private var shape = PaperShape.fanfold(Layout(Banner()))   // the paper in the chosen printer
@@ -99,7 +106,6 @@ struct ContentView: View {
                     }
             }
         }
-        .navigationTitle(banner.text.isEmpty ? "New Banner" : banner.text)
         .navigationSubtitle(subtitle)
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)   // the desk runs up behind the toolbar
         .toolbar(removing: .title)                                   // the name and paper sit on glass instead, below
@@ -120,7 +126,7 @@ struct ContentView: View {
             ToolbarItem(placement: .navigation) {
                 // on glass like the buttons, so it reads on any desk
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(banner.text.isEmpty ? "New Banner" : banner.text).font(.headline).lineLimit(1)
+                    Text(name).font(.headline).lineLimit(1)
                     Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 .padding(.horizontal, 12)
@@ -161,13 +167,14 @@ struct ContentView: View {
             }
         }
         .onChange(of: banner, initial: true) { refresh() }
+        .modifier(BannerUndo(banner: $banner, caret: $caret, anchor: $anchor, history: history))
         .onChange(of: printerName) {
             // a printer with no color switches the banner to black and white, and a color one
             // switches it back if that is how it got there
             if !printsColor(printerName) {
-                if !banner.mono { banner.mono = true; autoMono = true }
+                if !banner.mono { history.automatic = true; banner.mono = true; autoMono = true }
             } else if autoMono {
-                banner.mono = false; autoMono = false
+                history.automatic = banner.mono; banner.mono = false; autoMono = false
             }
             refresh()
             withAnimation(.easeOut(duration: 0.2)) { fit() }
@@ -179,6 +186,8 @@ struct ContentView: View {
     }
 
     var subtitle: String { "\(facts.paper) · \(facts.size)" }
+    /// The file's name once the banner is saved; until then, its words.
+    var name: String { file?.deletingPathExtension().lastPathComponent ?? (banner.text.isEmpty ? "New Banner" : banner.text) }
 
     /// Lays the banner out again and redraws it on the chosen printer's paper.
     func refresh() {
