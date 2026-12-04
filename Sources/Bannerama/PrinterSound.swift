@@ -52,7 +52,7 @@ final class PrinterVoice {
     private var clunk: Float = 0, clunkPhase = 0.0
     private let clunkDecay: Float
     // the paper
-    private var tickPhase = 0.0, tick: Float = 0, feedA: Ring, feedB: Ring
+    private var tickPhase = 0.0, tick: Float = 0, feedA: Ring, feedB: Ring, feedC: Ring
     private let tickDecay: Float
 
     init(job: PrintRoll, rate: Double) {
@@ -61,7 +61,7 @@ final class PrinterVoice {
         headA = Ring(hz: 1350, q: 5, rate: rate); headB = Ring(hz: 2750, q: 7, rate: rate)
         headC = Ring(hz: 4400, q: 6, rate: rate); caseRing = Ring(hz: 390, q: 3, rate: rate)
         motorRing = Ring(hz: 700, q: 1.2, rate: rate)
-        feedA = Ring(hz: 468, q: 5, rate: rate); feedB = Ring(hz: 936, q: 4, rate: rate)
+        feedA = Ring(hz: 468, q: 5, rate: rate); feedB = Ring(hz: 936, q: 4, rate: rate); feedC = Ring(hz: 234, q: 6, rate: rate)
         func decay(_ seconds: Double) -> Float { Float(exp(-1 / (rate * seconds))) }
         pinDecay = decay(0.00028); thudDecay = decay(0.03); clunkDecay = decay(0.018); tickDecay = decay(0.0009)
     }
@@ -165,7 +165,7 @@ final class PrinterVoice {
             if motorPhase >= 1 { motorPhase -= 1 }
             let turn = Float(motorPhase * 2 * Double.pi)
             let whine = sin(turn) + 0.45 * sin(2 * turn) + 0.15 * sin(3 * turn)
-            let motor = 0.045 * note * whine + carriage / PrintRoll.seekSpeed * 0.5 * motorRing.run(noise())
+            let motor = 0.14 * note * whine + carriage / PrintRoll.seekSpeed * 0.5 * motorRing.run(noise())
             thudPhase += 140 / rate
             let stop = thud * sin(Float(thudPhase * 2 * Double.pi)) * 0.3
             thud *= thudDecay
@@ -176,7 +176,7 @@ final class PrinterVoice {
             // the paper's ratchet
             let knock = tick * noise()
             tick *= tickDecay
-            let paper = 0.3 * knock + 2.2 * feedA.run(knock) + 1.6 * feedB.run(knock)
+            let paper = 0.4 * knock + 9 * feedC.run(knock) + 5 * feedA.run(knock) + 3 * feedB.run(knock)
             gain += (heardGain - gain) * 0.002
             out[i] = tanh((pins + motor + stop + shift + paper) * 0.55 * gain)
         }
