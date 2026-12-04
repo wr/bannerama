@@ -278,6 +278,11 @@ enum PrinterPicture {
             .linearGradient(Gradient(colors: shades.map(gray)), startPoint: CGPoint(x: r.minX, y: 0), endPoint: CGPoint(x: r.maxX, y: 0))
         }
 
+        // the well the carriage runs in, between the cheeks and under the clear cover: dark inside
+        let well = CGRect(x: line - 0.6 * inch, y: top - 0.6 * inch, width: 2.0 * inch, height: deep + 1.2 * inch)
+        ctx.fill(Path(well), with: .linearGradient(Gradient(colors: [gray(0.1), gray(0.16), gray(0.08)]),
+                                                   startPoint: CGPoint(x: well.minX, y: 0), endPoint: CGPoint(x: well.maxX, y: 0)))
+
         // the platen: the roller the paper wraps around. A gear on the shaft at each end joins it
         // to the case, and turns as the paper goes through.
         let roller = CGRect(x: line - 0.42 * inch, y: top - 0.14 * inch, width: 0.84 * inch, height: deep + 0.28 * inch)
@@ -382,7 +387,7 @@ enum PrinterPicture {
             if let laid { ctx.draw(Image(decorative: laid, scale: 1).interpolation(sharp ? .none : .medium), in: r) }
             if let laying {
                 // the ink going down now, as far as the head has got
-                let a = CGFloat(min(m.from, m.head)), z = CGFloat(max(m.from, m.head))
+                let a = inkDeep / inch - CGFloat(max(m.from, m.head)), z = inkDeep / inch - CGFloat(min(m.from, m.head))
                 var c = ctx
                 c.clip(to: Path(CGRect(x: r.minX, y: inkTop + a * inch, width: r.width, height: (z - a) * inch)))
                 c.draw(Image(decorative: laying, scale: 1).interpolation(sharp ? .none : .medium), in: r)
@@ -390,7 +395,7 @@ enum PrinterPicture {
         }
 
         // the steel rod the carriage slides on, and the toothed belt that pulls it along
-        let headY = inkTop + CGFloat(m.head) * inch
+        let headY = inkTop + inkDeep - CGFloat(m.head) * inch       // home is at the printer's left: the bottom here
         let rod = CGRect(x: line + 0.56 * inch, y: top - 0.5 * inch, width: 0.14 * inch, height: deep + inch)
         ctx.fill(Path(rod), with: across(rod, [0.2, 0.62, 0.36, 0.16]))
         let belt = CGRect(x: line + 0.95 * inch, y: top - 0.5 * inch, width: 0.17 * inch, height: deep + inch)

@@ -61,6 +61,7 @@ final class PrintRoll {
     static let lineFeed = 0.14              // seconds to step the paper on one band
     static let formFeed: Float = 3.3        // inches a second when the paper runs through
     static let homeSpeed: Float = 2.35      // when the head is run home at the start: slow, and humming
+    static let nudge: Float = 0.4           // inches the paper is run out and back in as it settles
     static let settle = 1.32                // seconds of knocking and shuffling once it is home
     static let ribbonShift = 0.2            // seconds to bring another ink in front of the pins
     static let tile = 512                   // the finished picture is drawn in pieces this many pixels long
@@ -159,7 +160,7 @@ final class PrintRoll {
         }
         add(.rest, band: 0, done: 0, 0.4)
         add(.home, band: 0, done: 0, to: 0, Double(head / PrintRoll.homeSpeed))     // the printer runs the head home before anything else
-        add(.settle, band: 0, done: 0, PrintRoll.settle)
+        add(.settle, band: 0, done: 0, to: 4, PrintRoll.settle)       // and then back to the middle, where it nudges the paper out and in
         add(.rest, band: 0, done: 0, 0.3)
         add(.feed, band: 0, done: 0, feedTo: feedAt(0), Double((feedAt(0) - feed) / PrintRoll.formFeed) + 0.1)
         var owed = 0        // line feeds not yet taken
@@ -181,7 +182,8 @@ final class PrintRoll {
             }
             for ink in Ribbon.order where hi[Int(ink)] >= 0 {
                 if ribbon != ink { ribbon = ink; add(.ribbon, band: b, done: done, PrintRoll.ribbonShift) }
-                let a = Float(lo[Int(ink)]) / scale, z = Float(hi[Int(ink)] + 1) / scale
+                // the head is measured from home, at the printer's left, which is the banner's bottom edge
+                let a = Float(H - hi[Int(ink)] - 1) / scale, z = Float(H - lo[Int(ink)]) / scale
                 let (from, to) = abs(head - a) <= abs(head - z) ? (a, z) : (z, a)     // start from the nearer end
                 if abs(head - from) > 0.02 {
                     add(.seek, band: b, done: done, to: from, Double(abs(head - from) / PrintRoll.seekSpeed) + 0.04)
@@ -221,6 +223,16 @@ final class PrintRoll {
         let u = Float(max(0, min(1, (t - s.t0) / (s.t1 - s.t0))))
         let ease = u * u * (3 - 2 * u)
         // a sweep runs at a steady speed; a move without printing, and the paper, start and stop gently
+        if s.kind == .settle {
+            // Once home the head runs back to the middle between the two firm knocks, and the
+            // paper is run out a little and back in: those are the two bursts of shuffling.
+            func over(_ a: Double, _ b: Double) -> Float {
+                let v = Float(max(0, min(1, (t - s.t0 - a) / (b - a))))
+                return v * v * (3 - 2 * v)
+            }
+            return PrintMoment(band: Int(s.band), done: s.done, ink: s.ink, head: s.x0 + (s.x1 - s.x0) * over(0.235, 0.435), from: s.x0,
+                               feed: s.feed0 + PrintRoll.nudge * (over(0.66, 0.99) - over(1.08, 1.3)), printing: false)
+        }
         let head = s.x0 + (s.x1 - s.x0) * (s.kind == .print ? u : ease)
         return PrintMoment(band: Int(s.band), done: s.done, ink: s.ink, head: head, from: s.x0,
                            feed: s.feed0 + (s.feed1 - s.feed0) * ease, printing: s.kind == .print)
@@ -229,7 +241,7 @@ final class PrintRoll {
     /// How much of the band's depth takes `ink` where the head is, from 0 to 1: how many pins fire.
     @inline(__always) func pins(band: Int, ink: UInt8, at x: Float) -> Float {
         guard band >= 0, band < bandCount else { return 0 }
-        let row = max(0, min(height - 1, Int(x * Float(ppi))))
+        let row = max(0, min(height - 1, height - 1 - Int(x * Float(ppi))))
         let c0 = Int(bandStart[band]), c1 = Int(bandStart[band + 1])
         guard c1 > c0 else { return 0 }
         var n = 0

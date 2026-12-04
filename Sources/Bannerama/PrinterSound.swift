@@ -208,7 +208,8 @@ final class PrinterVoice {
             // the pins: a burst of noise and a click for each column, through the head and the case
             let hit = 0.2 * pinLevel * noise() + pinClick
             pinClick = 0; pinLevel *= pinDecay
-            let pins = 1.1 * hit + 2.1 * headA.run(hit) + 2.0 * headB.run(hit) + 3.4 * headC.run(hit) + 3.6 * headD.run(hit) + 0.5 * caseRing.run(hit)
+            // (quieter and duller than the real pins, which are accurate but hard on the ears: Wells's choice)
+            let pins = 0.85 * (0.6 * hit + 2.1 * headA.run(hit) + 1.9 * headB.run(hit) + 2.2 * headC.run(hit) + 1.7 * headD.run(hit) + 0.55 * caseRing.run(hit))
             // the carriage motor: one steady note while the head crosses at print speed, with a
             // little of its octave over it. It is a machine, so it is never quite steady: the
             // note wavers a hair in pitch and in strength.
