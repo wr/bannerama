@@ -68,6 +68,11 @@ struct Banner: Equatable {
     /// Black and white: every color becomes its own black pattern, with no grays, which prints
     /// crisply on a thermal or one-color printer.
     var mono = false
+    /// A second line under the first. Empty for a one-line banner.
+    var text2 = ""
+    /// How two lines share the height, and where the shorter one sits.
+    var split = LineSplit.equal
+    var align = LineAlign.center
 
     /// Fonts that come with the system. Not every one is on every device (an iPhone has fewer
     /// than a Mac), so the menu shows only the ones that are there.
@@ -120,6 +125,12 @@ struct Banner: Equatable {
         Banner(text: "Garage Band Tonight", font: "Phosphate-Solid", fill: .tile("Stripes"), trim: .none, left: "Music Notes", right: "Music Notes"),
         Banner(text: "It's a Girl!", font: "ArialRoundedMTBold", fill: .tile("Dots"), trim: .dots, left: "Balloons", right: "Heart"),
         Banner(text: "Bon Voyage", font: "BIT:New York", fill: .solid(.violet), trim: .lines, left: "Rocket", right: "Sun"),
+        Banner(text: "Happy Birthday", font: "BIT:Chicago", fill: .rainbow, trim: .ribbon, left: "Balloons", right: "Cake",
+               text2: "Grandma", split: .smallOverLarge),
+        Banner(text: "Congratulations", font: "Rockwell-Bold", fill: .solid(.violet), trim: .dots, left: "Star", right: "Star",
+               text2: "Class of 2027"),
+        Banner(text: "Welcome", font: "Futura-Bold", fill: .solid(.green), trim: .lines, left: "Sun", right: nil,
+               text2: "to the neighborhood", split: .largeOverSmall),
     ]
     /// A new look for the same words, never the one it has now.
     func surprised() -> Banner {
@@ -177,20 +188,28 @@ final class Layout {
     let picCells = 48                // a picture's side: 6 in
     /// The letters' band. With no trim the letters grow to fill the strip.
     var letterTop: Int { banner.trim == .none ? 2 : trimRows + 3 }
-    var letterRows: Int { rows - 2 * letterTop }
-    private(set) var cols = 0
+    var letterRows: Int { lineRows ?? rows - 2 * letterTop }
+    /// Set when this lays out one line of a two-line banner: how many rows tall its letters are.
+    let lineRows: Int?
+    /// A two-line banner's lines, first then second. Empty for one line.
+    var bands: [LineBand] = []
+    var cols = 0
     /// Where the typing caret sits before each character and after the last, in cells.
-    private(set) var carets: [CGFloat] = []
+    var carets: [CGFloat] = []
     /// Each letter's inked squares. `q` is the side of a square in cells: 1 for outline fonts,
-    /// more for a bitmap font, whose own pixels are scaled up to fill the band.
-    private var letters: [(x0: CGFloat, q: CGFloat, cells: [(Int, Int)], top: Int, bottom: Int, edge: Set<Int>)] = []
+    /// more for a bitmap font, whose own pixels are scaled up to fill the band. `y` is the row
+    /// its band starts at.
+    var letters: [(x0: CGFloat, q: CGFloat, cells: [(Int, Int)], top: Int, bottom: Int, edge: Set<Int>, y: CGFloat)] = []
     var height: CGFloat { CGFloat(rows) * cell }
     var length: CGFloat { CGFloat(cols) * cell }
     var sheets: Int { Int(Fanfold.paperLength(for: length) / Fanfold.sheet) }
     var lengthText: String { let i = Int(length.rounded()); return i < 12 ? "\(i) in" : "\(i / 12) ft \(i % 12) in" }
 
-    init(_ b: Banner) {
+    /// `open` keeps room for a second line that has nothing typed on it yet.
+    init(_ b: Banner, open: Bool = false, lineRows: Int? = nil) {
         banner = b
+        self.lineRows = lineRows
+        if lineRows == nil, open || !b.text2.isEmpty { layoutTwoLines(); return }
         if let bits = BitFonts.font(b.font) { layoutBits(bits); return }
         let lr = letterRows
         let probe = CTFontCreateWithName(b.font as CFString, 100, nil)
@@ -274,7 +293,7 @@ final class Layout {
                     if rim { edge.insert(c &* 4096 &+ r) }
                 }
             }
-            letters.append((CGFloat(x0), 1, cells, t, bot, edge))
+            letters.append((CGFloat(x0), 1, cells, t, bot, edge, CGFloat(letterTop)))
             x += adv
         }
         carets.append(x)
@@ -315,7 +334,7 @@ final class Layout {
                 func ink(_ c: Int, _ r: Int) -> Bool { r >= 0 && r < g.count && c >= 0 && c < width && g[r][c] }
                 for (c, r) in cells where !(ink(c - 1, r) && ink(c + 1, r) && ink(c, r - 1) && ink(c, r + 1)) { edge.insert(c &* 4096 &+ r) }
             }
-            letters.append((px, q, cells, t, bot, edge))
+            letters.append((px, q, cells, t, bot, edge, CGFloat(letterTop)))
             prev = (g, px)
             x = px + CGFloat(width) * q
         }
@@ -384,12 +403,13 @@ final class Layout {
         }
         // letters; a bitmap font's squares do not sit on the cell grid, so they are drawn hard-edged
         let bits = letters.contains { $0.q != 1 }
+        let outline = BitFonts.font(banner.font) == nil
         if bits { ctx.setShouldAntialias(false) }
         defer { if bits && !forPrint { ctx.setShouldAntialias(true) } }
         for L in letters {
             for (c, r) in L.cells {
                 let side = L.q * cell
-                let rect = CGRect(x: L.x0 * cell + CGFloat(c) * side, y: CGFloat(letterTop) * cell + CGFloat(r) * side, width: side, height: side)
+                let rect = CGRect(x: L.x0 * cell + CGFloat(c) * side, y: L.y * cell + CGFloat(r) * side, width: side, height: side)
                 switch banner.fill {
                 case .solid(let ink):
                     paint(ink, rect)
@@ -402,8 +422,8 @@ final class Layout {
                     guard let art = Art.tiles[name] else { continue }
                     if L.edge.contains(c &* 4096 &+ r) { paint(mono ? .black : Art.tileOutline[name] ?? .black, rect); continue }
                     let n = art.count + 1
-                    let i = L.q == 1 ? ((Int(L.x0) + c) / 2) % n : (Int((L.x0 / L.q).rounded()) + c) % n
-                    let j = L.q == 1 ? (r / 2) % n : r % n
+                    let i = outline ? ((Int((L.x0 / L.q).rounded()) + c) / 2) % n : (Int((L.x0 / L.q).rounded()) + c) % n
+                    let j = outline ? (r / 2) % n : r % n
                     guard j < art.count, i < art[j].count, let ink = Art.ink(Array(art[j])[i]) else { continue }
                     paint(ink, rect)
                 }

@@ -127,13 +127,15 @@ struct PaperMarks: View {
     @Binding var left: String?
     @Binding var right: String?
     var hint = "Type your banner"
+    var line = 0                     // the line the caret is on
 
     var body: some View {
         let cell = layout.cell * inch
         let bx = paper.start * inch                                   // the banner's corner
         let by = paper.top * inch
-        let bandY = by + CGFloat(layout.letterTop) * cell, bandH = CGFloat(layout.letterRows) * cell
-        let carets = layout.carets
+        let band = layout.band(line)
+        let bandY = by + CGFloat(band.top) * cell, bandH = CGFloat(band.rows) * cell
+        let carets = band.carets
         func x(_ i: Int) -> CGFloat { bx + (carets.isEmpty ? 2 : carets[max(0, min(i, carets.count - 1))]) * cell }
         let caretW = max(2, min(4, cell * 0.9))
         let pic = CGFloat(layout.picCells) * cell
