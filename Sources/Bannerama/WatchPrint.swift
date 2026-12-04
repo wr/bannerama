@@ -289,23 +289,23 @@ enum PrinterPicture {
             let reach = 0.5 * inch, teeth = 14
             let wheel = CGRect(x: line - reach, y: min(end + out * 0.04 * inch, end + out * 0.3 * inch), width: 2 * reach, height: 0.26 * inch)
             ctx.fill(Path(roundedRect: wheel.offsetBy(dx: -0.03 * inch, dy: 0), cornerRadius: 0.03 * inch), with: .color(.black.opacity(0.2)))
-            ctx.fill(Path(roundedRect: wheel, cornerRadius: 0.03 * inch), with: across(wheel, [0.5, 0.9, 0.8, 0.45]))
-            // the gaps between the teeth on the side that faces up, closing up toward each edge
+            ctx.fill(Path(roundedRect: wheel, cornerRadius: 0.03 * inch), with: across(wheel, [0.05, 0.2, 0.13, 0.04]))
+            // the teeth on the side that faces up catch the light, and close up toward each edge
             for k in 0..<teeth {
                 let a = turned + Double(k) * 2 * .pi / Double(teeth)
                 let facing = cos(a)
                 guard facing > 0.08 else { continue }
                 let gap = reach * 0.2 * facing
                 let r = CGRect(x: line - reach * sin(a) - gap / 2, y: wheel.minY, width: gap, height: wheel.height)
-                ctx.fill(Path(r.intersection(wheel)), with: .color(.black.opacity(0.18 + 0.3 * facing)))
+                ctx.fill(Path(r.intersection(wheel)), with: .color(.white.opacity(0.06 + 0.24 * facing)))
             }
-            ctx.stroke(Path(roundedRect: wheel, cornerRadius: 0.03 * inch), with: .color(.black.opacity(0.35)), lineWidth: max(0.5, 0.01 * inch))
+            ctx.stroke(Path(roundedRect: wheel, cornerRadius: 0.03 * inch), with: .color(.black.opacity(0.6)), lineWidth: max(0.5, 0.01 * inch))
         }
         ctx.fill(Path(roundedRect: roller, cornerRadius: 0.05 * inch), with: across(roller, [0.08, 0.3, 0.2, 0.06]))
 
         // the paper, from its leading edge to just past the head
         let lead = x(-paper.start)
-        let left = max(lead, -4), right = min(x(paper.length - paper.start), line + 0.3 * inch)
+        let left = max(lead, -4), right = min(x(paper.length - paper.start), line + 0.42 * inch)    // it goes round the roller, out of sight
         if right > left {
             let sheet = CGRect(x: left, y: top, width: right - left, height: deep)
             ctx.fill(Path(sheet.insetBy(dx: -1.5, dy: -1.5)), with: .color(.black.opacity(0.16)))
@@ -350,6 +350,13 @@ enum PrinterPicture {
             }
         }
 
+        // the paper darkens as it turns away round the roller
+        if right > line {
+            let bend = CGRect(x: line, y: top, width: right - line, height: deep)
+            ctx.fill(Path(bend), with: .linearGradient(Gradient(colors: [.black.opacity(0), .black.opacity(0.07), .black.opacity(0.3)]),
+                                                       startPoint: CGPoint(x: line, y: 0), endPoint: CGPoint(x: line + 0.42 * inch, y: 0)))
+        }
+
         // the banner so far: every finished band, a piece at a time, then the band under the head
         let ppi = job.ppi
         let inkTop = top + paper.top * inch, inkDeep = job.layout.height * inch
@@ -386,7 +393,7 @@ enum PrinterPicture {
         let headY = inkTop + CGFloat(m.head) * inch
         let rod = CGRect(x: line + 0.56 * inch, y: top - 0.5 * inch, width: 0.14 * inch, height: deep + inch)
         ctx.fill(Path(rod), with: across(rod, [0.2, 0.62, 0.36, 0.16]))
-        let belt = CGRect(x: line + 0.98 * inch, y: top - 0.5 * inch, width: 0.1 * inch, height: deep + inch)
+        let belt = CGRect(x: line + 0.95 * inch, y: top - 0.5 * inch, width: 0.17 * inch, height: deep + inch)
         ctx.fill(Path(belt), with: .color(gray(0.24)))
         var teeth = Path()
         teeth.move(to: CGPoint(x: belt.midX, y: belt.minY)); teeth.addLine(to: CGPoint(x: belt.midX, y: belt.maxY))
@@ -480,25 +487,37 @@ enum PrinterPicture {
         ctx.fill(Path(ribbon), with: .color(Color(red: ink.r, green: ink.g, blue: ink.b)))
         ctx.stroke(Path(ribbon), with: .color(.black.opacity(0.4)), lineWidth: hair)
 
-        // the clear plastic cover, from just past where the paper is printed, over the carriage,
-        // to the lid
-        let bar = CGRect(x: line - 0.6 * inch, y: top - 0.1 * inch, width: 1.83 * inch, height: deep + 0.2 * inch)
+        // The clear plastic cover, from just past where the paper is printed to the lid, and
+        // from one gear to the other. It curves over the roller and lies flat over the carriage,
+        // so the curved part has a bright streak down it and the flat part an even sheen.
+        let bar = CGRect(x: line - 0.6 * inch, y: top - 0.46 * inch, width: 1.83 * inch, height: deep + 0.92 * inch)
         let clear = Path(roundedRect: bar, cornerRadius: 0.06 * inch)
-        ctx.fill(clear, with: .linearGradient(Gradient(stops: [
-            .init(color: .white.opacity(0.3), location: 0), .init(color: .white.opacity(0.07), location: 0.1),
-            .init(color: .white.opacity(0.16), location: 0.2), .init(color: .white.opacity(0.05), location: 0.3),
-            .init(color: .white.opacity(0.05), location: 0.62), .init(color: .white.opacity(0.14), location: 0.7),
-            .init(color: .white.opacity(0.04), location: 0.8), .init(color: .white.opacity(0.1), location: 1)]),
-            startPoint: CGPoint(x: bar.minX, y: 0), endPoint: CGPoint(x: bar.maxX, y: 0)))
-        ctx.stroke(clear, with: .color(.white.opacity(0.7)), lineWidth: max(0.5, 0.012 * inch))
+        let crease = line + 0.46 * inch
+        ctx.drawLayer { c in
+            c.clip(to: clear)
+            let curved = CGRect(x: bar.minX, y: bar.minY, width: crease - bar.minX, height: bar.height)
+            c.fill(Path(curved), with: .linearGradient(Gradient(stops: [
+                .init(color: .white.opacity(0.34), location: 0), .init(color: .white.opacity(0.14), location: 0.12),
+                .init(color: .white.opacity(0.16), location: 0.24), .init(color: .white.opacity(0.4), location: 0.33),
+                .init(color: .white.opacity(0.16), location: 0.42), .init(color: .white.opacity(0.12), location: 0.7),
+                .init(color: .black.opacity(0.1), location: 1)]),
+                startPoint: CGPoint(x: curved.minX, y: 0), endPoint: CGPoint(x: curved.maxX, y: 0)))
+            let flat = CGRect(x: crease, y: bar.minY, width: bar.maxX - crease, height: bar.height)
+            c.fill(Path(flat), with: .color(.white.opacity(0.13)))
+            c.fill(Path(flat), with: .linearGradient(Gradient(colors: [.white.opacity(0.1), .white.opacity(0), .white.opacity(0.07)]),
+                                                     startPoint: CGPoint(x: flat.minX, y: flat.minY), endPoint: CGPoint(x: flat.maxX, y: flat.maxY)))
+            // where the curve meets the flat
+            c.fill(Path(CGRect(x: crease - 0.012 * inch, y: bar.minY, width: 0.024 * inch, height: bar.height)), with: .color(.white.opacity(0.45)))
+        }
+        ctx.stroke(clear, with: .color(.white.opacity(0.75)), lineWidth: max(0.5, 0.014 * inch))
         ctx.stroke(Path(roundedRect: bar.insetBy(dx: 0.05 * inch, dy: 0.05 * inch), cornerRadius: 0.04 * inch), with: .color(.black.opacity(0.1)), lineWidth: max(0.5, 0.01 * inch))
         var ribs = Path()
-        var ry = bar.minY + 0.75 * inch
-        while ry < bar.maxY - 0.3 * inch {
-            ribs.move(to: CGPoint(x: bar.minX + 0.05 * inch, y: ry)); ribs.addLine(to: CGPoint(x: bar.maxX - 0.05 * inch, y: ry))
+        var ry = top + 0.6 * inch
+        while ry < top + deep - 0.3 * inch {
+            ribs.move(to: CGPoint(x: bar.minX + 0.05 * inch, y: ry)); ribs.addLine(to: CGPoint(x: crease, y: ry))
             ry += 1.6 * inch
         }
-        ctx.stroke(ribs, with: .color(.white.opacity(0.45)), lineWidth: max(0.5, 0.02 * inch))
+        ctx.stroke(ribs, with: .color(.white.opacity(0.5)), lineWidth: max(0.5, 0.02 * inch))
 
         // the case: a lid over everything past the head and a cheek at each end of the roller
         let lid = CGRect(x: line + 1.3 * inch, y: top - 1.08 * inch, width: size.width - line, height: deep + 2.16 * inch)
