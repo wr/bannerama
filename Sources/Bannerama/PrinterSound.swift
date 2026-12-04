@@ -11,7 +11,8 @@
 //   - only when the printer runs the head home, at the start, does it hum: 233 Hz, with its
 //     octave at 466 the strongest part, slowly, and then three knocks and a second of shuffling;
 //   - a line feed is one soft knock. Paper running through is a quiet rustle, with no note;
-//   - the ribbon bringing up another ink is a knock with a little more ring to it.
+//   - the ribbon bringing up another ink could not be picked out on the recording. It is kept
+//     as a soft knock with a little ring, which is a guess.
 import AVFoundation
 import Foundation
 import os
