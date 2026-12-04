@@ -10,7 +10,8 @@
 //     paper or back to the start of a line is those two knocks with a faint hiss between;
 //   - only when the printer runs the head home, at the start, does it hum: 233 Hz, with its
 //     octave at 466 the strongest part, slowly, and then three knocks and a second of shuffling;
-//   - a line feed is one soft knock. Paper running through is a quiet rustle, with no note;
+//   - a line feed is one soft knock. Paper running through, and the shuffle after homing, is a
+//     quiet ratchet: small ticks, a couple of hundred a second and not quite even, with no note;
 //   - the ribbon bringing up another ink could not be picked out on the recording. It is kept
 //     as a soft knock with a little ring, which is a guess.
 import AVFoundation
@@ -58,8 +59,13 @@ final class PrinterVoice {
     private var knockA: Ring, knockB: Ring, knockC: Ring
     private let knockDecay: Float
     private var settled = 0                 // the knocks made so far as the printer settles after homing
-    // noise with no note: paper running through, and the hiss of a dash
-    private var rustle: Float = 0, hiss: Float = 0, soft: Float = 0, softer: Float = 0
+    private var rap: Float = 0              // the knock coming on, so that it has no hard edge
+    // the ratchet of paper running through, and the faint hiss of a dash
+    private var rustle: Float = 0, hiss: Float = 0, softer: Float = 0
+    private var ratchetPhase = 0.0, ratchetStep = 230.0, tick: Float = 0
+    private var tickA: Ring, tickB: Ring
+    // the motor's slow unsteadiness
+    private var wobblePhase = 0.0, flutterPhase = 0.0, drift: Float = 0
     // the ribbon
     private var clunk: Float = 0, clunkPhase = 0.0
     private let clunkDecay: Float
@@ -71,9 +77,10 @@ final class PrinterVoice {
         lock.initialize(to: os_unfair_lock())
         headA = Ring(hz: 1350, q: 5, rate: rate); headB = Ring(hz: 2750, q: 7, rate: rate)
         headC = Ring(hz: 5000, q: 2.5, rate: rate); headD = Ring(hz: 8200, q: 2, rate: rate); caseRing = Ring(hz: 390, q: 3, rate: rate)
+        tickA = Ring(hz: 700, q: 1.4, rate: rate); tickB = Ring(hz: 3000, q: 1.2, rate: rate)
         knockA = Ring(hz: 330, q: 1.6, rate: rate); knockB = Ring(hz: 600, q: 1.8, rate: rate); knockC = Ring(hz: 1500, q: 1.2, rate: rate)
         func decay(_ seconds: Double) -> Float { Float(exp(-1 / (rate * seconds))) }
-        pinDecay = decay(0.00028); knockDecay = decay(0.022); clunkDecay = decay(0.03)
+        pinDecay = decay(0.00028); knockDecay = decay(0.03); clunkDecay = decay(0.03)
     }
     deinit { lock.deallocate() }
 
@@ -196,18 +203,24 @@ final class PrinterVoice {
             pinClick = 0; pinLevel *= pinDecay
             let pins = 1.1 * hit + 2.1 * headA.run(hit) + 2.0 * headB.run(hit) + 3.4 * headC.run(hit) + 3.6 * headD.run(hit) + 0.5 * caseRing.run(hit)
             // the carriage motor: one steady note while the head crosses at print speed, with a
-            // little of its octave over it
+            // little of its octave over it. It is a machine, so it is never quite steady: the
+            // note wavers a hair in pitch and in strength.
             note += (singing - note) * 0.003
-            motorPhase += 797 * pitch / rate
+            wobblePhase += 5.3 / rate; if wobblePhase >= 1 { wobblePhase -= 1 }
+            flutterPhase += 23 / rate; if flutterPhase >= 1 { flutterPhase -= 1 }
+            drift += (noise() - drift) * 0.0004
+            let waver = sin(Float(wobblePhase * 2 * Double.pi)), flutter = sin(Float(flutterPhase * 2 * Double.pi))
+            motorPhase += 797 * pitch * Double(1 + 0.003 * waver + 0.012 * drift) / rate
             if motorPhase >= 1 { motorPhase -= 1 }
             let turn = Float(motorPhase * 2 * Double.pi)
             // (the real one is fainter while the pins are firing than when the head crosses alone)
             busy += ((pinLevel > 0.02 ? 1 : 0) - busy) * 0.002
-            let motor = 0.06 * note * (1 - 0.6 * busy) * (sin(turn) + 0.55 * sin(2 * turn))
-            // a knock: a burst of noise through three low, dull rings
-            let rap = knock * noise()
+            let motor = 0.04 * note * (1 - 0.6 * busy) * (1 + 0.08 * waver + 0.05 * flutter + 1.2 * drift) * (sin(turn) + 0.25 * sin(2 * turn))
+            // a knock: a soft burst of noise through low, dull rings
+            rap += (knock - rap) * 0.006
             knock *= knockDecay
-            let stop = 2.2 * knockA.run(rap) + 1.9 * knockB.run(rap) + 0.45 * knockC.run(rap)
+            let thump = rap * noise()
+            let stop = 0.55 * knockA.run(thump) + 0.33 * knockB.run(thump) + 0.03 * knockC.run(thump)
             // the ribbon coming up: a knock with a short ring
             clunkPhase += 530 / rate
             let shift = 0.1 * clunk * sin(Float(clunkPhase * 2 * Double.pi))
@@ -221,14 +234,21 @@ final class PrinterVoice {
             let whir = 0.4 * sin(hum) + sin(2 * hum) + 0.08 * sin(3 * hum) + 0.22 * sin(4 * hum) + 0.11 * sin(5 * hum)
                 + 0.22 * sin(6 * hum) + 0.08 * sin(7 * hum) + 0.12 * sin(8 * hum)
             let paper = 0.12 * home * whir
-            // noise with no note, and little of it: the paper running through, and the hiss of
-            // the head dashing, which is thinner and higher
+            // paper running through, and the faint, thin hiss of the head dashing
             rustle += (running - rustle) * 0.002
             hiss += (dashing - hiss) * 0.004
+            // the ratchet: a small tick a couple of hundred times a second, no two quite alike
+            ratchetPhase += ratchetStep / rate
+            if ratchetPhase >= 1 {
+                ratchetPhase -= 1
+                ratchetStep = 230 * Double(1 + 0.22 * noise())
+                tick = rustle * (0.55 + 0.45 * abs(noise()))
+            }
+            let ticking = 0.75 * tickA.run(tick) + 1.2 * tickB.run(tick)
+            tick = 0
             let grit = noise()
-            soft += (grit - soft) * 0.45
             softer += (grit - softer) * 0.12
-            let air = rustle * (0.03 * soft + 0.09 * softer) + 0.08 * hiss * (grit - softer)
+            let air = ticking + 0.05 * hiss * (grit - softer)
             gain += (heardGain - gain) * 0.002
             out[i] = tanh((pins + motor + stop + shift + paper + air) * 0.55 * gain)
         }
