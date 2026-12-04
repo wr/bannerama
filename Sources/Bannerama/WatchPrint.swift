@@ -269,7 +269,7 @@ enum PrinterPicture {
         }
         let paper = job.paper
         let inch = min(size.height / 11.8, size.width / 8)          // points to the inch
-        let line = size.width - 2.5 * inch                          // where the pins strike
+        let line = size.width - 2.05 * inch                          // where the pins strike
         let top = (size.height - paper.width * inch) / 2, deep = paper.width * inch
         let feed = CGFloat(m.feed)
         func x(_ along: CGFloat) -> CGFloat { line - (feed - along) * inch }    // inches along the banner
@@ -383,15 +383,16 @@ enum PrinterPicture {
         }
 
         // the two rails the carriage rides on
-        for v in [0.84, 1.36] {
+        for v in [0.62, 1.02] {
             let rail = CGRect(x: line + v * inch, y: top - 0.5 * inch, width: 0.13 * inch, height: deep + inch)
             ctx.fill(Path(rail), with: across(rail, [0.5, 0.9, 0.62, 0.4]))
         }
 
-        // The carriage, seen from above as on an ImageWriter II. The ribbon cartridge is a wide
-        // black box that rides along with the head. An arm at each end reaches forward to the
-        // paper, and the ribbon runs from one arm's tip to the other's, between the pins and
-        // the paper. The head sits in a notch in the middle of the box.
+        // The carriage, seen from above as on an ImageWriter II. The ribbon cartridge is black
+        // and widens away from the paper, with its wide end out of sight under the lid. Its
+        // narrow end bridges over the front of the head, and the ribbon shows there, between
+        // the pins and the paper. The head stands in the opening in the middle: a ring of coils,
+        // one for each pin, under a plastic cover.
         let headY = inkTop + CGFloat(m.head) * inch
         func at(_ u: CGFloat, _ v: CGFloat) -> CGPoint { CGPoint(x: line + v * inch, y: headY + u * inch) }  // u along the rail, v back from the paper
         func box(_ u0: CGFloat, _ u1: CGFloat, _ v0: CGFloat, _ v1: CGFloat) -> CGRect {
@@ -406,76 +407,58 @@ enum PrinterPicture {
             return p
         }
         let hair = max(0.5, 0.01 * inch)
+        let outer = rounded([(-0.5, 0.1), (-1.5, 1.6), (1.5, 1.6), (0.5, 0.1)].map { at($0.0, $0.1) }, 0.06 * inch)
+        let opening = rounded([(-0.3, 0.3), (-0.98, 1.6), (0.98, 1.6), (0.3, 0.3)].map { at($0.0, $0.1) }, 0.06 * inch)
 
-        // the ribbon across the gap, in the ink that is in front of the pins
+        // what shows through the opening: the carriage under the head
+        ctx.fill(outer.offsetBy(dx: -0.02 * inch, dy: 0.05 * inch), with: .color(.black.opacity(0.28)))
+        ctx.fill(opening, with: .color(gray(0.2)))
+
+        // the head: a dark can, three of its coils in view under the cover, the band around
+        // its back, and the pale guide at the front that the pins run through
+        let middle = at(0, 0.88), can = 0.43 * inch
+        ctx.fill(Path(ellipseIn: CGRect(x: middle.x - can, y: middle.y - can + 0.03 * inch, width: 2 * can, height: 2 * can)), with: .color(.black.opacity(0.35)))
+        ctx.fill(Path(ellipseIn: CGRect(x: middle.x - can, y: middle.y - can, width: 2 * can, height: 2 * can)), with: .color(gray(0.1)))
+        var band = Path()
+        band.addArc(center: middle, radius: can * 0.9, startAngle: .degrees(-58), endAngle: .degrees(58), clockwise: false)
+        ctx.stroke(band, with: .color(Color(red: 0.86, green: 0.78, blue: 0.5)), style: StrokeStyle(lineWidth: 0.05 * inch, lineCap: .round))
+        for (u0, u1, v0, v1) in [(-0.39, -0.17, 0.62, 1.1), (-0.13, 0.13, 0.54, 1.16), (0.17, 0.39, 0.62, 1.1)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
+            let coil = box(u0, u1, v0, v1)
+            ctx.fill(Path(roundedRect: coil, cornerRadius: 0.04 * inch), with: .linearGradient(
+                Gradient(colors: [Color(red: 0.5, green: 0.55, blue: 0.66), Color(red: 0.27, green: 0.3, blue: 0.4), Color(red: 0.16, green: 0.18, blue: 0.25)]),
+                startPoint: CGPoint(x: 0, y: coil.minY), endPoint: CGPoint(x: 0, y: coil.maxY)))
+            ctx.stroke(Path(roundedRect: coil, cornerRadius: 0.04 * inch), with: .color(.black.opacity(0.5)), lineWidth: hair)
+            ctx.fill(Path(roundedRect: coil.insetBy(dx: coil.width * 0.2, dy: coil.height * 0.3).offsetBy(dx: 0, dy: -coil.height * 0.22), cornerRadius: 0.02 * inch),
+                     with: .color(.white.opacity(0.16)))
+        }
+        let guide = box(-0.09, 0.09, 0.33, 0.52)
+        ctx.fill(Path(roundedRect: guide, cornerRadius: 0.03 * inch), with: .color(Color(red: 0.9, green: 0.88, blue: 0.8)))
+        ctx.stroke(Path(roundedRect: guide, cornerRadius: 0.03 * inch), with: .color(.black.opacity(0.35)), lineWidth: hair)
+
+        // the cartridge around it
+        var cartridge = outer
+        cartridge.addPath(opening)
+        ctx.fill(cartridge, with: across(box(-1.5, 1.5, 0.1, 1.6), [0.24, 0.19, 0.14, 0.1]), style: FillStyle(eoFill: true))
+        ctx.stroke(outer, with: .color(.white.opacity(0.13)), lineWidth: 1)
+        ctx.stroke(opening, with: .color(.black.opacity(0.6)), lineWidth: hair)
+
+        // the ribbon across the cartridge's narrow end, in the ink that is in front of the pins
         let ink = Ribbon.ink(m.ink) ?? .black
-        let ribbon = box(-1.96, 1.96, 0.06, 0.125)
+        let ribbon = box(-0.4, 0.4, 0.035, 0.105)
         ctx.fill(Path(ribbon), with: .color(Color(red: ink.r, green: ink.g, blue: ink.b)))
         ctx.stroke(Path(ribbon), with: .color(.black.opacity(0.4)), lineWidth: hair)
 
-        // the head: the nose where the pins are, and the finned block behind it that sheds heat
-        let nose = box(-0.1, 0.1, 0.13, 0.44)
-        ctx.fill(Path(roundedRect: nose, cornerRadius: 0.03 * inch), with: .linearGradient(
-            Gradient(colors: [gray(0.85), gray(0.5)]), startPoint: CGPoint(x: 0, y: nose.minY), endPoint: CGPoint(x: 0, y: nose.maxY)))
-        let block = box(-0.36, 0.36, 0.42, 1.04)
-        ctx.fill(Path(roundedRect: block, cornerRadius: 0.04 * inch), with: .linearGradient(
-            Gradient(colors: [gray(0.78), gray(0.5)]), startPoint: CGPoint(x: 0, y: block.minY), endPoint: CGPoint(x: 0, y: block.maxY)))
-        var fins = Path()
-        for k in 1...6 {
-            let fx = block.minX + block.width * CGFloat(k) / 7
-            fins.move(to: CGPoint(x: fx, y: block.minY + 0.03 * inch)); fins.addLine(to: CGPoint(x: fx, y: block.maxY - 0.03 * inch))
-        }
-        ctx.stroke(fins, with: .color(.black.opacity(0.3)), lineWidth: max(0.5, 0.02 * inch))
-
-        // the cartridge
-        let outline: [(CGFloat, CGFloat)] = [
-            (-2.2, 1.68), (-2.2, 0.3), (-2.1, 0.1), (-1.9, 0.1), (-1.7, 0.62), (-0.46, 0.62), (-0.46, 1.1),
-            (0.46, 1.1), (0.46, 0.62), (1.7, 0.62), (1.9, 0.1), (2.1, 0.1), (2.2, 0.3), (2.2, 1.68),
-        ]
-        let cartridge = rounded(outline.map { at($0.0, $0.1) }, 0.05 * inch)
-        let whole = box(-2.2, 2.2, 0.1, 1.68)
-        ctx.fill(cartridge.offsetBy(dx: -0.02 * inch, dy: 0.05 * inch), with: .color(.black.opacity(0.28)))
-        ctx.fill(cartridge, with: across(whole, [0.25, 0.2, 0.15, 0.11]))
-        ctx.stroke(cartridge, with: .color(.white.opacity(0.14)), lineWidth: 1)
-        // the raised lid of the box, where the ribbon is packed, and the seam around it
-        let packed = rounded([(-2.08, 1.58), (-2.08, 0.74), (-0.58, 0.74), (-0.58, 1.22), (0.58, 1.22), (0.58, 0.74), (2.08, 0.74), (2.08, 1.58)]
-            .map { at($0.0, $0.1) }, 0.06 * inch)
-        ctx.fill(packed, with: .color(.white.opacity(0.045)))
-        ctx.stroke(packed, with: .color(.black.opacity(0.5)), lineWidth: hair)
-        ctx.stroke(packed.offsetBy(dx: 0.012 * inch, dy: 0.012 * inch), with: .color(.white.opacity(0.07)), lineWidth: hair)
-        // the knob that winds the ribbon on, which the carriage turns as it goes
-        let hub = at(-1.5, 1.16), knob = 0.2 * inch
-        ctx.fill(Path(ellipseIn: CGRect(x: hub.x - knob, y: hub.y - knob + 0.03 * inch, width: 2 * knob, height: 2 * knob)), with: .color(.black.opacity(0.4)))
-        ctx.fill(Path(ellipseIn: CGRect(x: hub.x - knob, y: hub.y - knob, width: 2 * knob, height: 2 * knob)), with: .radialGradient(
-            Gradient(colors: [gray(0.34), gray(0.16)]), center: CGPoint(x: hub.x - 0.05 * inch, y: hub.y - 0.05 * inch), startRadius: 0, endRadius: knob))
-        var grip = Path()
-        let wound = Double(m.head) * 2.2
-        for k in 0..<20 {
-            let a = wound + Double(k) * .pi / 10
-            grip.move(to: CGPoint(x: hub.x + knob * 0.78 * cos(a), y: hub.y + knob * 0.78 * sin(a)))
-            grip.addLine(to: CGPoint(x: hub.x + knob * cos(a), y: hub.y + knob * sin(a)))
-        }
-        ctx.stroke(grip, with: .color(.black.opacity(0.55)), lineWidth: max(0.5, 0.018 * inch))
-        var mark = Path()
-        mark.move(to: CGPoint(x: hub.x + knob * 0.15 * cos(wound), y: hub.y + knob * 0.15 * sin(wound)))
-        mark.addLine(to: CGPoint(x: hub.x + knob * 0.62 * cos(wound), y: hub.y + knob * 0.62 * sin(wound)))
-        ctx.stroke(mark, with: .color(.white.opacity(0.75)), style: StrokeStyle(lineWidth: max(1, 0.03 * inch), lineCap: .round))
-        // its label, left blank
-        let label = box(0.86, 1.86, 0.94, 1.4)
-        ctx.fill(Path(roundedRect: label, cornerRadius: 0.03 * inch), with: .color(gray(0.8)))
-        var rules = Path()
-        for v in [1.08, 1.2] { rules.move(to: at(1.0, v)); rules.addLine(to: at(1.72, v)) }
-        ctx.stroke(rules, with: .color(.black.opacity(0.25)), lineWidth: hair)
-
         // the case: a lid over everything past the head and a cheek at each end of the roller
-        let lid = CGRect(x: line + 1.78 * inch, y: top - 1.08 * inch, width: size.width - line, height: deep + 2.16 * inch)
+        let lid = CGRect(x: line + 1.36 * inch, y: top - 1.08 * inch, width: size.width - line, height: deep + 2.16 * inch)
         var shell = Path(roundedRect: lid, cornerRadius: 0.16 * inch)
         for y in [lid.minY, lid.maxY - 0.62 * inch] {
-            shell.addRoundedRect(in: CGRect(x: line - 0.72 * inch, y: y, width: 2.7 * inch, height: 0.62 * inch),
+            shell.addRoundedRect(in: CGRect(x: line - 0.72 * inch, y: y, width: 2.3 * inch, height: 0.62 * inch),
                                  cornerSize: CGSize(width: 0.16 * inch, height: 0.16 * inch))
         }
         ctx.fill(shell.offsetBy(dx: -0.04 * inch, dy: 0), with: .color(.black.opacity(0.22)))
         ctx.fill(shell, with: .color(caseColor))
+        // the dark foam strip along the lid's edge
+        ctx.fill(Path(CGRect(x: lid.minX - 0.07 * inch, y: lid.minY + 0.62 * inch, width: 0.07 * inch, height: lid.height - 1.24 * inch)), with: .color(gray(0.13)))
         // the grooves down the lid
         var grooves = Path()
         var gx = lid.minX + 0.3 * inch
