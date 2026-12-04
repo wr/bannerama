@@ -5,8 +5,10 @@
 //     the picture break it up and lower its pitch;
 //   - the carriage motor holds one loud, steady note, 796 Hz, for as long as the head crosses
 //     at print speed, and makes only a rush of noise when it dashes over blank paper;
-//   - the paper feed motor is a clean, steady 234 Hz hum with strong overtones and almost
-//     nothing above 2500 Hz: a whir, with a little paper hiss under it.
+//   - when the head runs home or makes a long dash it hums, a clean, steady 234 Hz with strong
+//     overtones and almost nothing above 2500 Hz;
+//   - the paper feeding is quiet and low, a lumpy rumble under 900 Hz with no hiss and no
+//     clear note, a third as loud as printing.
 // Around them: the thump when the head stops, and the clunk of the ribbon bringing up another ink.
 import AVFoundation
 import Foundation
@@ -47,6 +49,11 @@ final class PrinterVoice {
     // the carriage
     private var carriage: Float = 0, motorPhase = 0.0, motorRing: Ring
     private var note: Float = 0             // how much of the motor's steady note is sounding
+    private var home: Float = 0             // how much of the hum of a long run is sounding
+    private var clatter: Float = 0, clatterPhase = 0.0      // the paper feed's uneven steps
+    private let clatterDecay: Float
+    private var dull1: Float = 0, dull2: Float = 0
+    private let dullStep: Float
     private var thud: Float = 0, thudPhase = 0.0
     private let thudDecay: Float
     // the ribbon
@@ -62,9 +69,9 @@ final class PrinterVoice {
         headA = Ring(hz: 1350, q: 5, rate: rate); headB = Ring(hz: 2750, q: 7, rate: rate)
         headC = Ring(hz: 4400, q: 6, rate: rate); caseRing = Ring(hz: 390, q: 3, rate: rate)
         motorRing = Ring(hz: 700, q: 1.2, rate: rate)
-        feedA = Ring(hz: 468, q: 5, rate: rate); feedB = Ring(hz: 936, q: 4, rate: rate); feedC = Ring(hz: 234, q: 6, rate: rate)
+        feedA = Ring(hz: 298, q: 4, rate: rate); feedB = Ring(hz: 540, q: 3, rate: rate); feedC = Ring(hz: 148, q: 3, rate: rate)
         func decay(_ seconds: Double) -> Float { Float(exp(-1 / (rate * seconds))) }
-        pinDecay = decay(0.00028); thudDecay = decay(0.03); clunkDecay = decay(0.018); tickDecay = decay(0.0009)
+        pinDecay = decay(0.00028); thudDecay = decay(0.03); clunkDecay = decay(0.018); tickDecay = decay(0.0009); clatterDecay = decay(0.012); dullStep = Float(1 - exp(-2 * Double.pi * 700 / rate))
     }
     deinit { lock.deallocate() }
 
@@ -114,7 +121,7 @@ final class PrinterVoice {
         let pinStep = Double(PrintRoll.pinClock) * pitch / rate
         let n = job.stepCount, steps = job.steps
         for i in 0..<count {
-            var moving: Float = 0, singing: Float = 0, feeding: Float = 0
+            var moving: Float = 0, singing: Float = 0, feeding: Float = 0, homing: Float = 0
             if step > 0 {
                 t += step
                 while index < n, t >= steps[index].t1 {
@@ -146,6 +153,7 @@ final class PrinterVoice {
                         }
                     case .seek:
                         moving = PrintRoll.seekSpeed * sin(Float.pi * u)
+                        if abs(s.x1 - s.x0) > 1.5 { homing = 1 }
                     case .feed:
                         feeding = 1
                     default: break
@@ -172,14 +180,24 @@ final class PrinterVoice {
             clunkPhase += 430 / rate
             let shift = clunk * (0.3 * sin(Float(clunkPhase * 2 * Double.pi)) + 0.25 * clunk * clunk * noise())
             clunk *= clunkDecay
-            // the paper feed motor: a steady hum at 234 Hz with the overtones a real one has, coming
-            // in and out smoothly, and a little hiss of paper under it
-            tick += (feeding - tick) * 0.0015
+            // a long run of the head, as when it goes home: a steady hum at 234 Hz with the
+            // overtones a real one has, coming in and out smoothly
+            home += (homing - home) * 0.0015
             tickPhase += 234 * pitch / rate
             if tickPhase >= 1 { tickPhase -= 1 }
             let hum = Float(tickPhase * 2 * Double.pi)
             let whir = sin(hum) + 0.5 * sin(2 * hum) + 0.55 * sin(3 * hum) + 0.15 * sin(4 * hum) + 0.14 * sin(5 * hum) + 0.25 * sin(6 * hum)
-            let paper = tick * (0.085 * whir + 0.12 * feedB.run(noise()))
+            // the paper feeding: a quiet, low rumble with lumps where the mechanism rings, uneven
+            // from step to step, and nothing bright in it
+            tick += (feeding - tick) * 0.004
+            clatterPhase += 38 * pitch / rate
+            if clatterPhase >= 1 { clatterPhase -= 1; clatter = 0.5 + 0.5 * abs(noise()) }
+            clatter *= clatterDecay
+            // twice through a gentle low-pass, so nothing above about 700 Hz is left to hiss
+            dull1 += (noise() * (0.45 + clatter) - dull1) * dullStep
+            dull2 += (dull1 - dull2) * dullStep
+            let rush = 3 * dull2
+            let paper = 0.065 * home * whir + 0.3 * tick * (1.0 * feedC.run(rush) + 1.2 * feedA.run(rush) + 0.6 * feedB.run(rush))
             gain += (heardGain - gain) * 0.002
             out[i] = tanh((pins + motor + stop + shift + paper) * 0.55 * gain)
         }

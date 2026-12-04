@@ -143,7 +143,7 @@ final class PrintRoll {
 
         // where each ink starts and stops across every band, so the head goes no further than it must
         var list: [PrintStep] = []
-        var t = 0.0, head: Float = 0, ribbon = Ribbon.black
+        var t = 0.0, head: Float = 4, ribbon = Ribbon.black     // the head is found mid-carriage, wherever the last job left it
         let scale = Float(ppi)
         let starts = bandStart, mask = mask
         func feedAt(_ b: Int) -> Float { Float(starts[min(n, b + 1)]) / scale }
@@ -154,6 +154,8 @@ final class PrintRoll {
             t += seconds; head = x ?? head; feed = feedTo ?? feed
         }
         add(.rest, band: 0, done: 0, 0.4)
+        add(.seek, band: 0, done: 0, to: 0, 1.8)     // the printer runs the head home before anything else
+        add(.rest, band: 0, done: 0, 0.15)
         add(.feed, band: 0, done: 0, feedTo: feedAt(0), Double((feedAt(0) - feed) / PrintRoll.formFeed) + 0.1)
         for b in 0..<n {
             let c0 = Int(starts[b]), c1 = Int(starts[b + 1])
