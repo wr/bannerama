@@ -29,7 +29,7 @@ enum Ribbon {
 
 /// One thing the printer does, from `t0` to `t1` in seconds at real speed.
 struct PrintStep {
-    enum Kind: UInt8 { case rest, feed, seek, ribbon, print }
+    enum Kind: UInt8 { case rest, feed, seek, ribbon, print, home, settle }
     var kind: Kind
     var band: Int32             // the band under the head; every band before it is finished
     var done: UInt8             // the inks already down in this band
@@ -59,7 +59,9 @@ final class PrintRoll {
     static let printSpeed: Float = 1435.0 / 144   // inches a second across the paper, pins firing
     static let seekSpeed: Float = 24        // without: a dash over blank paper
     static let lineFeed = 0.14              // seconds to step the paper on one band
-    static let formFeed: Float = 5          // inches a second when the paper runs through
+    static let formFeed: Float = 3.3        // inches a second when the paper runs through
+    static let homeSpeed: Float = 2.35      // when the head is run home at the start: slow, and humming
+    static let settle = 1.3                 // seconds of knocking and shuffling once it is home
     static let ribbonShift = 0.2            // seconds to bring another ink in front of the pins
     static let tile = 512                   // the finished picture is drawn in pieces this many pixels long
 
@@ -156,8 +158,9 @@ final class PrintRoll {
             t += seconds; head = x ?? head; feed = feedTo ?? feed
         }
         add(.rest, band: 0, done: 0, 0.4)
-        add(.seek, band: 0, done: 0, to: 0, 1.8)     // the printer runs the head home before anything else
-        add(.rest, band: 0, done: 0, 0.15)
+        add(.home, band: 0, done: 0, to: 0, Double(head / PrintRoll.homeSpeed))     // the printer runs the head home before anything else
+        add(.settle, band: 0, done: 0, PrintRoll.settle)
+        add(.rest, band: 0, done: 0, 0.3)
         add(.feed, band: 0, done: 0, feedTo: feedAt(0), Double((feedAt(0) - feed) / PrintRoll.formFeed) + 0.1)
         for b in 0..<n {
             let c0 = Int(starts[b]), c1 = Int(starts[b + 1])

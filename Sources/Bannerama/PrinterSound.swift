@@ -1,14 +1,17 @@
-// The sound of an ImageWriter II, made here and not recorded, to the notes measured from a real
-// one printing graphics at 144 dots to the inch:
+// The sound of an ImageWriter II, made here and not recorded, to what was measured from a real
+// one printing a test page with each of its noises by itself (notes: bannerama/sound-test):
 //   - the pins fire on a fixed clock of about 1435 columns a second, a click for each column
-//     that has a dot, louder with more pins: solid ink is a hard buzz at 1435 Hz, and gaps in
-//     the picture break it up and lower its pitch;
-//   - the carriage motor holds one loud, steady note, 796 Hz, for as long as the head crosses
-//     at print speed, and makes only a rush of noise when it dashes over blank paper;
-//   - when the head runs home or makes a long dash it hums, a clean, steady 234 Hz with strong
-//     overtones and almost nothing above 2500 Hz, and no noise with it;
-//   - the paper feeding makes no sound of its own that can be heard over the head and the pins.
-// Around them: the thump when the head stops, and the clunk of the ribbon bringing up another ink.
+//     that has a dot. They are by far the loudest thing and bright, with as much sound from
+//     4000 to 16000 Hz as below. One pin is a good third as loud as all eight, and four are
+//     nearly as loud as eight;
+//   - the carriage motor holds one steady, nearly pure note, 797 Hz, for as long as the head
+//     crosses at print speed, much quieter than the pins;
+//   - every move of the head starts and stops with a knock, low and short. A dash over blank
+//     paper or back to the start of a line is those two knocks with a faint hiss between;
+//   - only when the printer runs the head home, at the start, does it hum: 233 Hz, with its
+//     octave at 466 the strongest part, slowly, and then three knocks and a second of shuffling;
+//   - a line feed is one soft knock. Paper running through is a quiet rustle, with no note;
+//   - the ribbon bringing up another ink is a knock with a little more ring to it.
 import AVFoundation
 import Foundation
 import os
@@ -43,14 +46,19 @@ final class PrinterVoice {
     private var seed: UInt32 = 0x2545F491
     // the pins
     private var pinPhase = 0.0, pinLevel: Float = 0, pinClick: Float = 0
-    private var headA: Ring, headB: Ring, headC: Ring, caseRing: Ring
+    private var headA: Ring, headB: Ring, headC: Ring, headD: Ring, caseRing: Ring
     private let pinDecay: Float
     // the carriage
     private var motorPhase = 0.0
     private var note: Float = 0             // how much of the motor's steady note is sounding
+    private var busy: Float = 0             // how much the pins are firing just now
     private var home: Float = 0             // how much of the hum of a long run is sounding
-    private var thud: Float = 0, thudPhase = 0.0
-    private let thudDecay: Float
+    private var knock: Float = 0            // a knock, as the head starts or stops or the paper steps
+    private var knockA: Ring, knockB: Ring, knockC: Ring
+    private let knockDecay: Float
+    private var settled = 0                 // the knocks made so far as the printer settles after homing
+    // noise with no note: paper running through, and the hiss of a dash
+    private var rustle: Float = 0, hiss: Float = 0, soft: Float = 0, softer: Float = 0
     // the ribbon
     private var clunk: Float = 0, clunkPhase = 0.0
     private let clunkDecay: Float
@@ -61,9 +69,10 @@ final class PrinterVoice {
         self.job = job; self.rate = rate
         lock.initialize(to: os_unfair_lock())
         headA = Ring(hz: 1350, q: 5, rate: rate); headB = Ring(hz: 2750, q: 7, rate: rate)
-        headC = Ring(hz: 4400, q: 6, rate: rate); caseRing = Ring(hz: 390, q: 3, rate: rate)
+        headC = Ring(hz: 5000, q: 2.5, rate: rate); headD = Ring(hz: 8200, q: 2, rate: rate); caseRing = Ring(hz: 390, q: 3, rate: rate)
+        knockA = Ring(hz: 330, q: 1.6, rate: rate); knockB = Ring(hz: 600, q: 1.8, rate: rate); knockC = Ring(hz: 1500, q: 1.2, rate: rate)
         func decay(_ seconds: Double) -> Float { Float(exp(-1 / (rate * seconds))) }
-        pinDecay = decay(0.00028); thudDecay = decay(0.03); clunkDecay = decay(0.018)
+        pinDecay = decay(0.00028); knockDecay = decay(0.022); clunkDecay = decay(0.03)
     }
     deinit { lock.deallocate() }
 
@@ -73,6 +82,29 @@ final class PrinterVoice {
         os_unfair_lock_lock(lock)
         saidTime = time; saidAt = at; saidSpeed = speed; saidGain = gain
         os_unfair_lock_unlock(lock)
+    }
+
+    /// How hard the printer knocks as it finishes a step, from 0 to 1.
+    static func knock(leaving s: PrintStep) -> Float {
+        switch s.kind {
+        case .print: return 0.8
+        case .seek: return abs(s.x1 - s.x0) > 0.3 ? min(1, 0.45 + abs(s.x1 - s.x0) / 6) : 0
+        case .home: return 1
+        case .settle: return 0.7
+        case .feed: return s.t1 - s.t0 > 0.3 ? 0.6 : 0
+        default: return 0
+        }
+    }
+
+    /// And as it begins one. A line feed is a single soft knock.
+    static func knock(entering s: PrintStep) -> Float {
+        switch s.kind {
+        case .print: return 0.7
+        case .seek: return abs(s.x1 - s.x0) > 0.3 ? min(1, 0.45 + abs(s.x1 - s.x0) / 6) : 0
+        case .home: return 0.9
+        case .feed, .ribbon: return 0.5
+        default: return 0
+        }
     }
 
     /// Where the sound has got to in the print, for checking it against the picture.
@@ -113,17 +145,18 @@ final class PrinterVoice {
         let pinStep = Double(PrintRoll.pinClock) * pitch / rate
         let n = job.stepCount, steps = job.steps
         for i in 0..<count {
-            var singing: Float = 0, homing: Float = 0
+            var singing: Float = 0, homing: Float = 0, running: Float = 0, dashing: Float = 0
             if step > 0 {
                 t += step
                 while index < n, t >= steps[index].t1 {
-                    // the head stops hard after a long run back
-                    if steps[index].kind == .seek, abs(steps[index].x1 - steps[index].x0) > 1.5 { thud = 1; thudPhase = 0 }
+                    knock = max(knock, PrinterVoice.knock(leaving: steps[index]))
                     index += 1
                     guard index < n else { break }
+                    knock = max(knock, PrinterVoice.knock(entering: steps[index]))
                     switch steps[index].kind {
                     case .ribbon: clunk = 1; clunkPhase = 0
                     case .print: pinPhase = 1
+                    case .settle: settled = 0
                     default: break
                     }
                 }
@@ -138,12 +171,21 @@ final class PrinterVoice {
                             pinPhase -= 1
                             let p = job.pins(band: Int(s.band), ink: s.ink, at: s.x0 + (s.x1 - s.x0) * u)
                             if p > 0 {
-                                pinLevel = (0.3 + 0.7 * p) * (0.85 + 0.15 * noise())
+                                pinLevel = pow(p, 0.45) * (0.85 + 0.15 * noise())
                                 pinClick = pinLevel
                             }
                         }
                     case .seek:
-                        if abs(s.x1 - s.x0) > 1.5 { homing = 1 }
+                        if abs(s.x1 - s.x0) > 0.3 { dashing = 1 }
+                    case .home:
+                        homing = 1
+                    case .settle:
+                        // three knocks close together, then a shuffle
+                        let into = t - s.t0
+                        if settled < 3, into >= 0.05 + 0.17 * Double(settled) { knock = max(knock, 0.8); settled += 1 }
+                        if into > 0.5 { running = 2 }
+                    case .feed:
+                        if s.t1 - s.t0 > 0.3 { running = 1 }
                     default: break
                     }
                 }
@@ -151,32 +193,43 @@ final class PrinterVoice {
             // the pins: a burst of noise and a click for each column, through the head and the case
             let hit = 0.2 * pinLevel * noise() + pinClick
             pinClick = 0; pinLevel *= pinDecay
-            let pins = 0.45 * hit + 2.3 * headA.run(hit) + 2.9 * headB.run(hit) + 1.7 * headC.run(hit) + 1.0 * caseRing.run(hit)
-            // the carriage motor: one steady note while the head crosses at print speed, with its
-            // octave over it, and a rush of noise with no note when the head dashes or turns
+            let pins = 1.1 * hit + 2.1 * headA.run(hit) + 2.0 * headB.run(hit) + 3.4 * headC.run(hit) + 3.6 * headD.run(hit) + 0.5 * caseRing.run(hit)
+            // the carriage motor: one steady note while the head crosses at print speed, with a
+            // little of its octave over it
             note += (singing - note) * 0.003
-            motorPhase += 796 * pitch / rate
+            motorPhase += 797 * pitch / rate
             if motorPhase >= 1 { motorPhase -= 1 }
             let turn = Float(motorPhase * 2 * Double.pi)
-            let whine = sin(turn) + 0.45 * sin(2 * turn) + 0.15 * sin(3 * turn)
-            let motor = 0.14 * note * whine
-            thudPhase += 140 / rate
-            let stop = thud * sin(Float(thudPhase * 2 * Double.pi)) * 0.3
-            thud *= thudDecay
-            // the ribbon coming up
-            clunkPhase += 430 / rate
-            let shift = clunk * (0.3 * sin(Float(clunkPhase * 2 * Double.pi)) + 0.25 * clunk * clunk * noise())
+            // (the real one is fainter while the pins are firing than when the head crosses alone)
+            busy += ((pinLevel > 0.02 ? 1 : 0) - busy) * 0.002
+            let motor = 0.06 * note * (1 - 0.6 * busy) * (sin(turn) + 0.55 * sin(2 * turn))
+            // a knock: a burst of noise through three low, dull rings
+            let rap = knock * noise()
+            knock *= knockDecay
+            let stop = 2.2 * knockA.run(rap) + 1.9 * knockB.run(rap) + 0.45 * knockC.run(rap)
+            // the ribbon coming up: a knock with a short ring
+            clunkPhase += 530 / rate
+            let shift = 0.1 * clunk * sin(Float(clunkPhase * 2 * Double.pi))
             clunk *= clunkDecay
-            // a long run of the head, as when it goes home: a steady hum at 234 Hz with the
-            // overtones a real one has, coming in and out smoothly
+            // the head run home: a steady hum at 233 Hz with the overtones a real one has, the
+            // octave strongest, coming in and out smoothly
             home += (homing - home) * 0.0015
-            tickPhase += 234 * pitch / rate
+            tickPhase += 233 * pitch / rate
             if tickPhase >= 1 { tickPhase -= 1 }
             let hum = Float(tickPhase * 2 * Double.pi)
-            let whir = sin(hum) + 0.5 * sin(2 * hum) + 0.55 * sin(3 * hum) + 0.15 * sin(4 * hum) + 0.14 * sin(5 * hum) + 0.25 * sin(6 * hum)
-            let paper = 0.065 * home * whir
+            let whir = 0.4 * sin(hum) + sin(2 * hum) + 0.08 * sin(3 * hum) + 0.22 * sin(4 * hum) + 0.11 * sin(5 * hum)
+                + 0.22 * sin(6 * hum) + 0.08 * sin(7 * hum) + 0.12 * sin(8 * hum)
+            let paper = 0.12 * home * whir
+            // noise with no note, and little of it: the paper running through, and the hiss of
+            // the head dashing, which is thinner and higher
+            rustle += (running - rustle) * 0.002
+            hiss += (dashing - hiss) * 0.004
+            let grit = noise()
+            soft += (grit - soft) * 0.45
+            softer += (grit - softer) * 0.12
+            let air = rustle * (0.03 * soft + 0.09 * softer) + 0.08 * hiss * (grit - softer)
             gain += (heardGain - gain) * 0.002
-            out[i] = tanh((pins + motor + stop + shift + paper) * 0.55 * gain)
+            out[i] = tanh((pins + motor + stop + shift + paper + air) * 0.55 * gain)
         }
     }
 }
