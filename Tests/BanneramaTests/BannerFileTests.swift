@@ -57,7 +57,7 @@ final class BannerFileTests: XCTestCase {
         let b = try BannerFile.banner(from: json("""
             { "format": "bannerama", "version": 7, "app": "Bannerama 3.0", "pages": [1, 2],
               "banner": { "text": "Hello", "font": "Impact", "fill": "Blue", "left": null, "right": "Star",
-                          "text2": "World", "split": "equal", "sparkle": { "amount": 3 } } }
+                          "shape": "Arch", "effect": "3-D", "sparkle": { "amount": 3 } } }
             """))
         XCTAssertEqual(b, Banner(text: "Hello", font: "Impact", fill: .solid(.cyan), trim: Banner().trim, left: nil, right: "Star", mono: Banner().mono))
     }
