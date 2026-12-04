@@ -18,6 +18,7 @@ struct BanneramaApp: App {
         .windowToolbarStyle(.unified)
         .commands {
             CommandGroup(after: .appInfo) { CheckForUpdatesCommand() }
+            ExportCommands()
         }
     }
 }
@@ -58,6 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             printBanner(Banner(mono: env["BANNERAMA_MONO"] != nil).with(env), printer: env["BANNERAMA_PRINTER"], savingTo: URL(fileURLWithPath: path))
             if env["BANNERAMA_PRINTER"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { exit(0) } }
         }
+        if let path = env["BANNERAMA_EXPORT"] { BannerExport.check(to: path); exit(0) }   // an export with no window
         if env["BANNERAMA_DEBUG"] != nil {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
                 for w in NSApp.windows where w.isVisible { print("WINDOW \(w.windowNumber)"); fflush(stdout) }
@@ -150,6 +152,7 @@ struct ContentView: View {
                 }
                 .help("Run the banner past like a marquee")
                 .keyboardShortcut("r")
+                ShareMenu(banner: banner)
             }
             ToolbarSpacer(.fixed)
             ToolbarItem(placement: .primaryAction) {
@@ -174,6 +177,7 @@ struct ContentView: View {
                 .help("Choose a printer and print the banner")
             }
         }
+        .onChange(of: banner, initial: true) { BannerExport.front = banner }   // for the menu bar's commands
         .onChange(of: banner, initial: true) { refresh() }
         .modifier(BannerUndo(banner: $banner, caret: $caret, anchor: $anchor, history: history))
         .onChange(of: printerName) {

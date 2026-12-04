@@ -96,6 +96,7 @@ struct ContentView: View {
                     Label(scrolling ? "Stop" : "Scrolling Preview", systemImage: scrolling ? "stop.fill" : "play.fill")
                 }
                 .keyboardShortcut("r")
+                ShareMenu(banner: banner)
             }
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
             ToolbarItem(placement: .topBarTrailing) {
