@@ -1,5 +1,5 @@
 // The pieces of the window that the Mac app and the iPhone and iPad app both use: the tiles in
-// the choosers, the picture gallery, what sits on the paper, the desk under it and the marquee.
+// the choosers, the picture gallery, what sits on the paper and the desk under it.
 import SwiftUI
 
 // MARK: pictures of things, cached
@@ -127,13 +127,15 @@ struct PaperMarks: View {
     @Binding var left: String?
     @Binding var right: String?
     var hint = "Type your banner"
+    var line = 0                     // the line the caret is on
 
     var body: some View {
         let cell = layout.cell * inch
         let bx = paper.start * inch                                   // the banner's corner
         let by = paper.top * inch
-        let bandY = by + CGFloat(layout.letterTop) * cell, bandH = CGFloat(layout.letterRows) * cell
-        let carets = layout.carets
+        let band = layout.band(line)
+        let bandY = by + CGFloat(band.top) * cell, bandH = CGFloat(band.rows) * cell
+        let carets = band.carets
         func x(_ i: Int) -> CGFloat { bx + (carets.isEmpty ? 2 : carets[max(0, min(i, carets.count - 1))]) * cell }
         let caretW = max(2, min(4, cell * 0.9))
         let pic = CGFloat(layout.picCells) * cell
@@ -205,37 +207,5 @@ struct Desk: View {
         let cg = ctx.makeImage()!
         cache[dark] = cg
         return Image(decorative: cg, scale: 2).interpolation(.none)
-    }
-}
-
-/// The banner running past from right to left, over and over. Click, tap or press Escape to stop.
-struct Marquee: View {
-    let image: CGImage
-    let stop: () -> Void
-    @State private var start = Date()
-    var body: some View {
-        GeometryReader { geo in
-            let h = min(geo.size.height * 0.62, 420)
-            let w = h * CGFloat(image.width) / CGFloat(max(1, image.height))
-            TimelineView(.animation) { t in
-                let travel = geo.size.width + w
-                let x = geo.size.width - CGFloat(t.date.timeIntervalSince(start) * 260).truncatingRemainder(dividingBy: travel)
-                Image(decorative: image, scale: 2)
-                    .resizable().interpolation(.medium)
-                    .frame(width: w, height: h)
-                    .position(x: x + w / 2, y: geo.size.height / 2)
-            }
-        }
-        .background(Color.black)
-        .clipped()
-        .contentShape(Rectangle())
-        .onTapGesture(perform: stop)
-        #if os(macOS)
-        .onExitCommand(perform: stop)
-        .focusable()
-        .focusEffectDisabled()
-        #endif
-        .accessibilityLabel("Scrolling preview")
-        .accessibilityAddTraits(.isButton)
     }
 }

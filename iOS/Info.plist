@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Only what Xcode cannot make from project.yml's INFOPLIST_KEY settings: the banner file type.
+     The Mac app declares the same type in Tools/bundle.sh. -->
+<plist version="1.0">
+<dict>
+    <key>CFBundleDocumentTypes</key>
+    <array><dict>
+        <key>CFBundleTypeName</key><string>Bannerama Banner</string>
+        <key>CFBundleTypeRole</key><string>Editor</string>
+        <key>LSHandlerRank</key><string>Owner</string>
+        <key>LSItemContentTypes</key><array><string>ee.wells.bannerama.banner</string></array>
+    </dict></array>
+    <key>UTExportedTypeDeclarations</key>
+    <array><dict>
+        <key>UTTypeIdentifier</key><string>ee.wells.bannerama.banner</string>
+        <key>UTTypeDescription</key><string>Bannerama Banner</string>
+        <key>UTTypeConformsTo</key><array><string>public.png</string></array>
+        <key>UTTypeTagSpecification</key><dict>
+            <key>public.filename-extension</key><array><string>bannerama</string></array>
+        </dict>
+    </dict></array>
+    <key>LSSupportsOpeningDocumentsInPlace</key><true/>
+</dict>
+</plist>

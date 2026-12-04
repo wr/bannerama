@@ -16,9 +16,13 @@ struct TypingSurface: UIViewRepresentable {
     let pan: (CGFloat, CGFloat) -> Bool        // move the paper by this many points; true when it is past an end
     let rest: () -> Void                       // the paper was let go or stopped sliding
     let focus: (Bool) -> Void
+    var returnKey = UIReturnKeyType.done       // Next on the first line, for the second; Done on the last
 
     func makeUIView(context: Context) -> Surface { let v = Surface(); v.owner = self; return v }
-    func updateUIView(_ v: Surface, context: Context) { v.owner = self }
+    func updateUIView(_ v: Surface, context: Context) {
+        v.owner = self
+        if v.returnKeyType != returnKey { v.returnKeyType = returnKey; v.reloadInputViews() }
+    }
 
     final class Surface: UIView, UIKeyInput, UIGestureRecognizerDelegate {
         var owner: TypingSurface?
@@ -27,7 +31,7 @@ struct TypingSurface: UIViewRepresentable {
         private var lastTap = (time: 0.0, at: CGPoint.zero, count: 0)
         private let menu = UIEditMenuInteraction(delegate: nil)
 
-        // the keyboard: a banner is a sign, so nothing is corrected, and Return is Done
+        // the keyboard: a banner is a sign, so nothing is corrected; Return goes to the second line, then is Done
         var autocorrectionType = UITextAutocorrectionType.no
         var spellCheckingType = UITextSpellCheckingType.no
         var smartQuotesType = UITextSmartQuotesType.no
@@ -68,7 +72,7 @@ struct TypingSurface: UIViewRepresentable {
         }
         var hasText: Bool { owner?.hasText ?? false }
         func insertText(_ text: String) {
-            if text == "\n" { _ = resignFirstResponder(); return }
+            if text == "\n" { owner?.command("insertNewline:"); return }
             owner?.insert(text)
         }
         func deleteBackward() { owner?.command("deleteBackward:") }

@@ -9,19 +9,25 @@ let env = ProcessInfo.processInfo.environment
 struct BanneramaApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
     var body: some Scene {
-        WindowGroup {
-            ContentView().frame(minWidth: 980, minHeight: 560)
+        // each banner is a file with a window of its own: see BannerDocument.swift
+        DocumentGroup(newDocument: { BannerDocument() }) { file in
+            BannerWindow(document: file.document, file: file.fileURL)
+                .frame(minWidth: 980, minHeight: 560)
         }
         .defaultSize(width: 1280, height: 620)
         .windowToolbarStyle(.unified)
         .commands {
-            CommandGroup(replacing: .newItem) { }
             CommandGroup(after: .appInfo) { CheckForUpdatesCommand() }
+            ExportCommands()
         }
     }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationWillFinishLaunching(_ n: Notification) {
+        // open onto a new banner, as the app always has, not onto the system's list of files
+        UserDefaults.standard.register(defaults: ["NSShowAppCentricOpenPanelInsteadOfUntitledFile": false])
+    }
     func applicationDidFinishLaunching(_ n: Notification) {
         NSApp.setActivationPolicy(.regular)          // run from `swift run`, with no app bundle
         NSApp.activate(ignoringOtherApps: true)
@@ -40,15 +46,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             writeSheet(banners.map { ($0.fill.name, Layout($0)) }, to: URL(fileURLWithPath: path))
             exit(0)
         }
+        if let path = env["BANNERAMA_LINES"] {       // two lines in every split, in a few fonts
+            writeSheet(Banner.twoLineSamples(mono: env["BANNERAMA_MONO"] != nil), to: URL(fileURLWithPath: path))
+            exit(0)
+        }
         if env["BANNERAMA_PRINTCHECK"] != nil {      // which printer and paper Print would choose
             print("queues=\(longPagePrinters(points: 5544)) names=\(NSPrinter.printerNames)")
             for name in NSPrinter.printerNames { print("\(name): \(printPlan(for: name, layout: Layout(Banner())))") }
             exit(0)
         }
         if let path = env["BANNERAMA_PDF"] {         // for checking the print pages without a panel
-            printBanner(Banner(mono: env["BANNERAMA_MONO"] != nil), printer: env["BANNERAMA_PRINTER"], savingTo: URL(fileURLWithPath: path))
+            printBanner(Banner(mono: env["BANNERAMA_MONO"] != nil).with(env), printer: env["BANNERAMA_PRINTER"], savingTo: URL(fileURLWithPath: path))
             if env["BANNERAMA_PRINTER"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { exit(0) } }
         }
+        if let path = env["BANNERAMA_EXPORT"] { BannerExport.check(to: path); exit(0) }   // an export with no window
         if env["BANNERAMA_DEBUG"] != nil {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
                 for w in NSApp.windows where w.isVisible { print("WINDOW \(w.windowNumber)"); fflush(stdout) }
@@ -60,8 +71,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 // MARK: the window
 
+/// One banner's window. It watches the banner's file itself, so a change shows at once even
+/// while a chooser is open over the window; the binding the system hands a document's window
+/// waits until the chooser closes.
+struct BannerWindow: View {
+    @ObservedObject var document: BannerDocument
+    var file: URL?
+    var body: some View {
+        ContentView(banner: $document.banner, history: document.history, file: file)
+    }
+}
+
 struct ContentView: View {
-    @State private var banner = { var b = Banner(mono: env["BANNERAMA_MONO"] != nil); if let t = env["BANNERAMA_TEXT"] { b.text = t }; return b }()
+    @Binding var banner: Banner                         // the window's file: see BannerDocument.swift
+    let history: BannerHistory                          // for Undo: see BannerUndo.swift
+    var file: URL?                                      // where the banner is saved, once it is
+    @State private var line = 0                         // the line typing goes on: 0 is the first, 1 the second
     @State private var paper: CGImage?
     @State private var layout = Layout(Banner())
     @State private var shape = PaperShape.fanfold(Layout(Banner()))   // the paper in the chosen printer
@@ -69,7 +94,7 @@ struct ContentView: View {
     @State private var scale: CGFloat = 0               // points to the inch; 0 until the window is measured
     @State private var origin = CGPoint.zero            // where the banner's top-left corner sits in the canvas
     @State private var viewSize = CGSize.zero
-    @State private var scrolling = env["BANNERAMA_SCROLL"] != nil
+    @State private var watching = env["BANNERAMA_WATCH"] != nil     // Watch It Print is showing
     @State private var caret = (env["BANNERAMA_TEXT"] ?? Banner().text).count   // typing goes in before this character
     @State private var anchor: Int? = env["BANNERAMA_SELECT"].flatMap { Int($0) }   // the other end of the selection, if any
     @State private var typing = false                   // the paper has the keyboard
@@ -77,14 +102,15 @@ struct ContentView: View {
     @State private var showPrint = env["BANNERAMA_PRINTPANEL"] != nil
     @State private var copies = 1
     @State private var autoMono = false                 // black and white was switched on by a printer with no color
+    @AppStorage(ReceiptPaper.key) private var receiptWidth = ReceiptPaper.mm58.rawValue   // the receipt printer's roll
 
     var body: some View {
         ZStack {
-            if scrolling, let paper {
-                Marquee(image: paper) { scrolling = false }
+            if watching {
+                WatchPrint(banner: banner) { withAnimation { watching = false } }
                     .transition(.opacity)
             } else {
-                PaperView(image: paper, layout: layout, paper: shape, text: banner.text, left: $banner.left, right: $banner.right,
+                PaperView(image: paper, layout: layout, paper: shape, words: [banner.text, banner.text2], line: $line, left: $banner.left, right: $banner.right,
                           scale: scale, origin: origin, viewSize: $viewSize, caret: $caret, anchor: $anchor, typing: $typing,
                           fit: { fit() }, zoom: zoom, pan: pan, insert: insert, command: command)
                     .overlay(alignment: .bottom) { bar.padding(.bottom, 18) }
@@ -99,28 +125,14 @@ struct ContentView: View {
                     }
             }
         }
-        .navigationTitle(banner.text.isEmpty ? "New Banner" : banner.text)
         .navigationSubtitle(subtitle)
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)   // the desk runs up behind the toolbar
         .toolbar(removing: .title)                                   // the name and paper sit on glass instead, below
         .toolbar {
             ToolbarItem(placement: .navigation) {
-                Menu {
-                    ForEach(Banner.readyMade.indices, id: \.self) { i in
-                        Button(Banner.readyMade[i].text) {
-                            anchor = nil; caret = Banner.readyMade[i].text.count
-                            var b = Banner.readyMade[i]; b.mono = banner.mono
-                            banner = b
-                            fit(Layout(b))
-                        }
-                    }
-                } label: { Label("Ready-Made Banners", systemImage: "square.grid.2x2") }
-                .help("Start from a ready-made banner")
-            }
-            ToolbarItem(placement: .navigation) {
                 // on glass like the buttons, so it reads on any desk
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(banner.text.isEmpty ? "New Banner" : banner.text).font(.headline).lineLimit(1)
+                    Text(name).font(.headline).lineLimit(1)
                     Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 .padding(.horizontal, 12)
@@ -129,14 +141,29 @@ struct ContentView: View {
             }
             ToolbarSpacer(.flexible)
             ToolbarItemGroup(placement: .primaryAction) {
+                // a ready-made banner and a surprise are two ways to a new look, so they sit together
+                Menu {
+                    ForEach(Banner.readyMade.indices, id: \.self) { i in
+                        Button(Banner.readyMade[i].title) {
+                            line = 0; anchor = nil; caret = Banner.readyMade[i].text.count
+                            var b = Banner.readyMade[i]; b.mono = banner.mono
+                            banner = b
+                            fit(Layout(b))
+                        }
+                    }
+                } label: { Label("Ready-Made Banners", systemImage: "rectangle.stack") }
+                .help("Start from a ready-made banner")
+                .disabled(watching)
                 Button { let b = banner.surprised(); banner = b; withAnimation(.easeOut(duration: 0.2)) { fit(Layout(b)) } } label: { Label("Surprise Me", systemImage: "wand.and.sparkles") }
                     .labelStyle(.titleAndIcon)
                     .help("A new look for the same words")
                     .keyboardShortcut("t")
-                Button { withAnimation { scrolling.toggle() } } label: {
-                    Label(scrolling ? "Stop" : "Scrolling Preview", systemImage: scrolling ? "stop.fill" : "play.fill")
+                    .disabled(watching)
+                ShareButton(banner: banner)
+                Button { withAnimation { showPrint = false; watching.toggle() } } label: {
+                    Label(watching ? "Stop" : "Watch It Print", systemImage: watching ? "stop.fill" : "play.fill")
                 }
-                .help("Run the banner past like a marquee")
+                .help("Watch and hear the banner come out of a dot matrix printer")
                 .keyboardShortcut("r")
             }
             ToolbarSpacer(.fixed)
@@ -145,13 +172,16 @@ struct ContentView: View {
                 Picker("Printer", selection: $printerName) {
                     if printerName == nil { Text("No Printer").tag(String?.none) }
                     ForEach(NSPrinter.printerNames, id: \.self) { n in PrinterLabel(name: n).tag(String?.some(n)) }
+                    Divider()
+                    Label(receiptPrinterChoice, systemImage: "scroll").tag(String?.some(receiptPrinterChoice))
                 }
                 .pickerStyle(.menu)
                 .labelStyle(.titleAndIcon)
                 .help("The printer, which decides the paper the banner is shown on")
+                .disabled(watching)        // the paper is out of sight while the banner prints
             }
             ToolbarItem(placement: .primaryAction) {
-                Button { withAnimation(.snappy(duration: 0.25)) { scrolling = false; showPrint.toggle() } } label: {
+                Button { withAnimation(.snappy(duration: 0.25)) { watching = false; showPrint.toggle() } } label: {
                     Label("Print", systemImage: "printer.fill")
                 }
                 .labelStyle(.titleAndIcon)
@@ -160,41 +190,57 @@ struct ContentView: View {
                 .help("Choose a printer and print the banner")
             }
         }
+        .onChange(of: banner, initial: true) { BannerExport.front = banner }   // for the menu bar's commands
         .onChange(of: banner, initial: true) { refresh() }
+        .modifier(BannerUndo(banner: $banner, caret: $caret, anchor: $anchor, history: history))
         .onChange(of: printerName) {
             // a printer with no color switches the banner to black and white, and a color one
             // switches it back if that is how it got there
             if !printsColor(printerName) {
-                if !banner.mono { banner.mono = true; autoMono = true }
+                if !banner.mono { history.automatic = true; banner.mono = true; autoMono = true }
             } else if autoMono {
-                banner.mono = false; autoMono = false
+                history.automatic = banner.mono; banner.mono = false; autoMono = false
             }
             refresh()
             withAnimation(.easeOut(duration: 0.2)) { fit() }
         }
+        .onChange(of: line) {
+            // a second line coming or going changes the banner's length: show all of it again
+            let lines = layout.bands.count
+            refresh()
+            if layout.bands.count != lines { withAnimation(.easeOut(duration: 0.2)) { fit() } }
+        }
+        .onChange(of: showPrint) {
+            // what prints has no room for an empty second line, so the paper does not show one either
+            if showPrint, line == 1, banner.text2.isEmpty { line = 0; anchor = nil; caret = banner.text.count }
+        }
+        .onChange(of: receiptWidth) { refresh(); withAnimation(.easeOut(duration: 0.2)) { fit() } }
         .onChange(of: caret) { showCaret() }
+        .onChange(of: watching) { if !watching { PrinterSound.silence() } }   // at once, however the preview was closed
         .onChange(of: layout.length) { showCaret() }
         .onAppear { findPrinter() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in findPrinter() }
     }
 
     var subtitle: String { "\(facts.paper) · \(facts.size)" }
+    /// The file's name once the banner is saved; until then, its words.
+    var name: String { file?.deletingPathExtension().lastPathComponent ?? (banner.isBlank ? "New Banner" : banner.title) }
 
     /// Lays the banner out again and redraws it on the chosen printer's paper.
     func refresh() {
-        let L = Layout(banner)
+        let L = Layout(banner, open: line == 1)
         let plan = printPlan(for: printerName, layout: L)
         layout = L
         shape = paperShape(plan, L)
         let d = describe(plan, L)
         facts = (d.paper, d.size)
-        caret = min(caret, banner.text.count)
+        caret = min(caret, banner[line].count)
         paper = renderPaper(L, on: shape, ppi: 64)       // 8 pixels to a cell, so cell edges land on pixels
     }
 
     /// Until one is chosen: the printer on this Mac that takes the banner as one long page, if any.
     func findPrinter() {
-        if let p = printerName, NSPrinter.printerNames.contains(p) { return }
+        if let p = printerName, NSPrinter.printerNames.contains(p) || p == receiptPrinterChoice { return }
         let points = Fanfold.paperLength(for: layout.length) * 72
         printerName = longPagePrinters(points: points).lazy.compactMap { printer(forQueue: $0)?.name }.first
             ?? NSPrinter.printerNames.first { $0 == NSPrintInfo.shared.printer.name } ?? NSPrinter.printerNames.first
@@ -253,17 +299,18 @@ struct ContentView: View {
 
     /// Slides the paper along if the typing caret has left the canvas.
     func showCaret() {
-        guard scale > 0, viewSize.width > 0, !layout.carets.isEmpty else { return }
-        let c = layout.carets[max(0, min(caret, layout.carets.count - 1))]
+        let carets = layout.band(line).carets
+        guard scale > 0, viewSize.width > 0, !carets.isEmpty else { return }
+        let c = carets[max(0, min(caret, carets.count - 1))]
         let x = origin.x + c * layout.cell * scale, edge: CGFloat = 70
         if x > viewSize.width - edge { origin.x -= x - (viewSize.width - edge) }
         else if x < edge { origin.x += edge - x }
     }
 
-    var typed: Typing { Typing(text: banner.text, caret: caret, anchor: anchor) }
+    var typed: Typing { Typing(text: banner[line], caret: caret, anchor: anchor) }
     func take(_ t: Typing) {
         anchor = t.anchor; caret = t.caret
-        if banner.text != t.text { banner.text = t.text }
+        if banner[line] != t.text { banner[line] = t.text }
     }
 
     func insert(_ s: String) {
@@ -273,6 +320,10 @@ struct ContentView: View {
 
     func command(_ sel: Selector) {
         var t = typed
+        if let to = crossLines(NSStringFromSelector(sel), line: line, caret: caret, selecting: t.selection != nil, banner: banner, layout: layout) {
+            line = to.line; caret = to.caret; anchor = nil
+            return
+        }
         if let copied = t.perform(NSStringFromSelector(sel)) {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(copied, forType: .string)
@@ -314,13 +365,15 @@ struct ContentView: View {
             }
             .labelsHidden().fixedSize()
             .help("Trim along the edges")
+            LinesMenu(banner: $banner) { if banner.text2.isEmpty, line == 0 { line = 1; caret = 0; anchor = nil } }
+                .fixedSize()
             Divider().frame(height: 20)
             Slider(value: Binding(get: { log2(max(zoomRange.lowerBound, scale)) }, set: { zoom(by: pow(2, $0) / max(scale, 0.01), at: middle) }),
                    in: log2(zoomRange.lowerBound)...log2(zoomRange.upperBound)).frame(width: 90).controlSize(.small)
                 .accessibilityLabel("Zoom")
                 .help("Zoom. You can also pinch on the trackpad, and scroll to move the paper.")
             Button { withAnimation(.easeOut(duration: 0.2)) { fit() } } label: {
-                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                Image(systemName: "arrow.up.left.and.down.right.magnifyingglass")
             }
             .buttonStyle(.borderless)
             .keyboardShortcut("0")
@@ -343,6 +396,7 @@ struct TypingSurface: NSViewRepresentable {
     let scroll: (CGFloat, CGFloat) -> Void     // move the paper by this many points
     let smart: () -> Void                      // a two-finger double tap
     let focus: (Bool) -> Void
+    var row: (CGFloat) -> Void = { _ in }      // how far down the paper (0 to 1) a click is, told before `press`
 
     func makeNSView(context: Context) -> Surface { let v = Surface(); v.owner = self; return v }
     func updateNSView(_ v: Surface, context: Context) { v.owner = self }
@@ -377,6 +431,7 @@ struct TypingSurface: NSViewRepresentable {
         private func along(_ event: NSEvent) -> CGFloat { convert(event.locationInWindow, from: nil).x / max(1, bounds.width) }
         override func mouseDown(with event: NSEvent) {
             window?.makeFirstResponder(self)
+            owner?.row(convert(event.locationInWindow, from: nil).y / max(1, bounds.height))
             owner?.press(along(event), event.clickCount, event.modifierFlags.contains(.shift))
         }
         override func mouseDragged(with event: NSEvent) { owner?.drag(along(event)) }
@@ -410,7 +465,8 @@ struct PaperView: View {
     let image: CGImage?
     let layout: Layout
     let paper: PaperShape
-    let text: String
+    let words: [String]              // the first line and the second
+    @Binding var line: Int
     @Binding var left: String?
     @Binding var right: String?
     let scale: CGFloat
@@ -452,15 +508,13 @@ struct PaperView: View {
     /// Everything that sits on the paper, laid out at `inch` points to the inch.
     func editor(inch: CGFloat) -> some View {
         let cell = layout.cell * inch
-        let carets = layout.carets
         func index(_ f: CGFloat) -> Int {
-            let c = (f * paper.length * inch - paper.start * inch) / cell
-            return carets.indices.min { abs(carets[$0] - c) < abs(carets[$1] - c) } ?? 0
+            layout.caret(in: line, nearest: (f * paper.length * inch - paper.start * inch) / cell)
         }
         return ZStack(alignment: .topLeading) {
             TypingSurface(insert: insert, command: command, press: { f, clicks, shift in
                 let i = index(f)
-                var t = Typing(text: text, caret: caret, anchor: anchor)
+                var t = Typing(text: words[line], caret: caret, anchor: anchor)
                 t.press(at: i, clicks: clicks, extend: shift)
                 anchor = t.anchor; caret = t.caret
                 if clicks == 1 && !shift { pressed = i }
@@ -473,9 +527,13 @@ struct PaperView: View {
                 pan(dx, dy)
             }, smart: {
                 withAnimation(.easeOut(duration: 0.2)) { fit() }
-            }, focus: { on in DispatchQueue.main.async { typing = on } })
-            PaperMarks(layout: layout, paper: paper, inch: inch, text: text, caret: caret, anchor: anchor,
-                       typing: typing, left: $left, right: $right)
+            }, focus: { on in DispatchQueue.main.async { typing = on } }, row: { f in
+                // a click on the other line moves the typing there
+                let to = layout.line(atRow: (f * paper.width - paper.top) / layout.cell)
+                if to != line { line = to; anchor = nil; caret = min(caret, words[to].count) }
+            })
+            PaperMarks(layout: layout, paper: paper, inch: inch, text: words.joined(), caret: caret, anchor: anchor,
+                       typing: typing, left: $left, right: $right, line: line)
         }
     }
 }
@@ -489,7 +547,11 @@ struct PrintPanel: View {
     @Binding var copies: Int
     let close: () -> Void
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        if printer == receiptPrinterChoice { receiptBody } else { systemBody }
+    }
+
+    @ViewBuilder var systemBody: some View {
         let names = NSPrinter.printerNames
         let plan = printPlan(for: printer, layout: layout)
         let facts = describe(plan, layout)
@@ -512,6 +574,8 @@ struct PrintPanel: View {
                             ForEach(names, id: \.self) { n in
                                 PrinterLabel(name: n).tag(String?.some(n))
                             }
+                            Divider()
+                            Label(receiptPrinterChoice, systemImage: "scroll").tag(String?.some(receiptPrinterChoice))
                         }
                         .labelsHidden()
                     }
@@ -538,14 +602,6 @@ struct PrintPanel: View {
                     .foregroundStyle(.secondary).font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider()
-            VStack(alignment: .leading, spacing: 6) {
-                Text(facts.heading).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                ForEach(Array(facts.steps.enumerated()), id: \.offset) { i, step in
-                    Label(step, systemImage: "\(i + 1).circle").fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .font(.callout)
             HStack {
                 Button("Printers & Scanners…") {
                     NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Print-Scan-Settings.extension")!)
@@ -555,7 +611,7 @@ struct PrintPanel: View {
                 Button("Print") { printBanner(banner, printer: printer, copies: copies) }
                     .buttonStyle(.glassProminent).controlSize(.large)
                     .keyboardShortcut(.defaultAction)
-                    .disabled(banner.text.isEmpty || printer == nil)
+                    .disabled(banner.isBlank || printer == nil)
             }
         }
         .padding(18)
@@ -582,6 +638,7 @@ func customPage(forQueue queue: String) -> (width: ClosedRange<CGFloat>, height:
 
 /// Whether `printer` has color, from its description file. Unknown printers are taken to.
 func printsColor(_ printer: String?) -> Bool {
+    if printer == receiptPrinterChoice { return false }
     guard let printer, let q = queue(forPrinter: printer),
           let text = try? String(contentsOfFile: "/etc/cups/ppd/\(q).ppd", encoding: .isoLatin1),
           let line = text.split(separator: "\n").first(where: { $0.hasPrefix("*DefaultColorSpace:") }) else { return true }
@@ -644,6 +701,7 @@ func longPagePrinters(points: CGFloat) -> [String] {
 /// Works out how `layout` fits the paper in `printer` (the name people see), or in the default
 /// printer when there is none.
 @MainActor func printPlan(for printer: String?, layout: Layout) -> PrintPlan {
+    if printer == receiptPrinterChoice { return ReceiptPaper.chosen.plan(layout) }
     if let printer, let q = queue(forPrinter: printer), let c = customPage(forQueue: q), c.height.upperBound >= 2000 {
         if c.width.upperBound >= 611.5 {
             let plan = PrintPlan.onFanfold(layout)

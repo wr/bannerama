@@ -46,26 +46,19 @@ enum PrintPlan {
     }
 }
 
-/// The plan in words: the paper, how big the banner comes out, and what to do.
-func describe(_ plan: PrintPlan, _ layout: Layout) -> (paper: String, size: String, heading: String, steps: [String]) {
+/// The plan in words: the paper, and how big the banner comes out.
+func describe(_ plan: PrintPlan, _ layout: Layout) -> (paper: String, size: String) {
     let long = feetAndInches(plan.printedLength(layout))
     let tall = String(format: "%.1f", layout.height * plan.scale).replacingOccurrences(of: ".0", with: "")
     func count(_ n: Int, _ one: String, _ many: String) -> String { "\(n) \(n == 1 ? one : many)" }
     switch plan {
     case .strip(_, _, _, true):
-        return ("Continuous fanfold, 9½ in", "\(long) · \(count(layout.sheets, "sheet", "sheets"))", "Before you print",
-                ["Load fanfold paper with a fold at the tear bar.",
-                 "Leave \(count(layout.sheets, "sheet", "sheets")) free behind the printer."])
+        return ("Continuous fanfold, 9½ in", "\(long) · \(count(layout.sheets, "sheet", "sheets"))")
     case .strip(let page, _, _, _):
         let mm = Int((page.width / 72 * 25.4).rounded())
-        return ("Roll, prints \(mm) mm wide", "\(long) long, \(tall) in tall", "Before you print",
-                ["The banner is shrunk to fit across the roll and comes out as one strip.",
-                 "Check there is at least \(long) of paper left on the roll."])
+        return ("Roll, prints \(mm) mm wide", "\(long) long, \(tall) in tall")
     case .sheets(_, _, _, let pages, let name):
-        return ("\(name) sheets, sideways", "\(long) long, \(tall) in tall · \(count(pages, "page", "pages"))", "Then tape it together",
-                pages == 1 ? ["It fits on one page."]
-                : ["Trim the white edge off the left of each page after the first.",
-                   "Tape the pages end to end, in the order they print."])
+        return ("\(name) sheets, sideways", "\(long) long, \(tall) in tall · \(count(pages, "page", "pages"))")
     }
 }
 

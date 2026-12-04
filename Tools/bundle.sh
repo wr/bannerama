@@ -58,6 +58,23 @@ cat > "$app/Contents/Info.plist" <<PLIST
     <key>NSHumanReadableCopyright</key><string>Copyright © 2026 Wells Riley. GPL-3.0-or-later.</string>
     <key>NSPrincipalClass</key><string>NSApplication</string>
     <key>NSHighResolutionCapable</key><true/>
+    <key>CFBundleDocumentTypes</key>
+    <array><dict>
+        <key>CFBundleTypeName</key><string>Bannerama Banner</string>
+        <key>CFBundleTypeRole</key><string>Editor</string>
+        <key>LSHandlerRank</key><string>Owner</string>
+        <key>LSItemContentTypes</key><array><string>ee.wells.bannerama.banner</string></array>
+    </dict></array>
+    <key>UTExportedTypeDeclarations</key>
+    <array><dict>
+        <key>UTTypeIdentifier</key><string>ee.wells.bannerama.banner</string>
+        <key>UTTypeDescription</key><string>Bannerama Banner</string>
+        <key>UTTypeConformsTo</key><array><string>public.png</string></array>
+        <key>UTTypeTagSpecification</key><dict>
+            <key>public.filename-extension</key><array><string>bannerama</string></array>
+        </dict>
+    </dict></array>
+    <key>NSBluetoothAlwaysUsageDescription</key><string>Bannerama uses Bluetooth to find your receipt printer and print banners on it.</string>
 $updates
 </dict>
 </plist>
