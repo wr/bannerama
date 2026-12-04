@@ -1,7 +1,12 @@
-// The sound of a dot matrix printer, made here and not recorded. The pins are bursts of noise at
-// the rate the head crosses dot columns, louder where more pins fire, ringing through the head
-// and the case. Around them: the carriage motor's whine, the thump when the head comes back, the
-// clunk of the ribbon bringing up another ink, and the ratchet of the paper stepping on.
+// The sound of an ImageWriter II, made here and not recorded, to the notes measured from a real
+// one printing graphics at 144 dots to the inch:
+//   - the pins fire on a fixed clock of about 1435 columns a second, a click for each column
+//     that has a dot, louder with more pins: solid ink is a hard buzz at 1435 Hz, and gaps in
+//     the picture break it up and lower its pitch;
+//   - the carriage motor holds one loud, steady note, 796 Hz, for as long as the head crosses
+//     at print speed, and makes only a rush of noise when it dashes over blank paper;
+//   - the paper feed motor is a rough 234 Hz with strong overtones.
+// Around them: the thump when the head stops, and the clunk of the ribbon bringing up another ink.
 import AVFoundation
 import Foundation
 import os
@@ -40,6 +45,7 @@ final class PrinterVoice {
     private let pinDecay: Float
     // the carriage
     private var carriage: Float = 0, motorPhase = 0.0, motorRing: Ring
+    private var note: Float = 0             // how much of the motor's steady note is sounding
     private var thud: Float = 0, thudPhase = 0.0
     private let thudDecay: Float
     // the ribbon
@@ -55,7 +61,7 @@ final class PrinterVoice {
         headA = Ring(hz: 1350, q: 5, rate: rate); headB = Ring(hz: 2750, q: 7, rate: rate)
         headC = Ring(hz: 4400, q: 6, rate: rate); caseRing = Ring(hz: 390, q: 3, rate: rate)
         motorRing = Ring(hz: 700, q: 1.2, rate: rate)
-        feedA = Ring(hz: 760, q: 4, rate: rate); feedB = Ring(hz: 1900, q: 3, rate: rate)
+        feedA = Ring(hz: 468, q: 5, rate: rate); feedB = Ring(hz: 936, q: 4, rate: rate)
         func decay(_ seconds: Double) -> Float { Float(exp(-1 / (rate * seconds))) }
         pinDecay = decay(0.00028); thudDecay = decay(0.03); clunkDecay = decay(0.018); tickDecay = decay(0.0009)
     }
@@ -104,10 +110,10 @@ final class PrinterVoice {
         }
         // a printer run fast rises in pitch a little, not by the whole speed, so it still buzzes
         let pitch = speed > 0 ? pow(speed, 0.2) : 1
-        let pinStep = Double(PrintRoll.printSpeed) * 72 * pitch / rate
+        let pinStep = Double(PrintRoll.pinClock) * pitch / rate
         let n = job.stepCount, steps = job.steps
         for i in 0..<count {
-            var moving: Float = 0
+            var moving: Float = 0, singing: Float = 0
             if step > 0 {
                 t += step
                 while index < n, t >= steps[index].t1 {
@@ -127,7 +133,7 @@ final class PrinterVoice {
                     let u = Float(max(0, min(1, (t - s.t0) / (s.t1 - s.t0))))
                     switch s.kind {
                     case .print:
-                        moving = PrintRoll.printSpeed
+                        moving = PrintRoll.printSpeed; singing = 1
                         pinPhase += pinStep
                         if pinPhase >= 1 {
                             pinPhase -= 1
@@ -140,25 +146,26 @@ final class PrinterVoice {
                     case .seek:
                         moving = PrintRoll.seekSpeed * sin(Float.pi * u)
                     case .feed:
-                        // the motor's steps: more a second when the paper runs than when it steps one band
-                        let inches = Double(s.feed1 - s.feed0) / (s.t1 - s.t0)
-                        tickPhase += inches * 144 * pitch / rate
+                        // the feed motor's steps: 234 a second, one band or a whole sheet
+                        tickPhase += 234 * pitch / rate
                         if tickPhase >= 1 { tickPhase -= 1; tick = 1 }
                     default: break
                     }
                 }
             }
             // the pins: a burst of noise and a click for each column, through the head and the case
-            let hit = pinLevel * noise() + pinClick
+            let hit = 0.2 * pinLevel * noise() + pinClick
             pinClick = 0; pinLevel *= pinDecay
-            let pins = 0.35 * hit + 2.0 * headA.run(hit) + 3.4 * headB.run(hit) + 2.8 * headC.run(hit) + 1.1 * caseRing.run(hit)
-            // the carriage motor: a whine that follows the head's speed, and the slide's hiss
+            let pins = 0.9 * hit + 3.0 * headA.run(hit) + 4.2 * headB.run(hit) + 3.2 * headC.run(hit) + 1.2 * caseRing.run(hit)
+            // the carriage motor: one steady note while the head crosses at print speed, with its
+            // octave over it, and a rush of noise with no note when the head dashes or turns
             carriage += (moving - carriage) * 0.004
-            motorPhase += Double(carriage) * 96 * pitch / rate
+            note += (singing - note) * 0.003
+            motorPhase += 796 * pitch / rate
             if motorPhase >= 1 { motorPhase -= 1 }
             let turn = Float(motorPhase * 2 * Double.pi)
-            let whine = sin(turn) + 0.5 * sin(2 * turn) + 0.3 * sin(3 * turn)
-            let motor = carriage / PrintRoll.seekSpeed * (0.05 * whine + 0.5 * motorRing.run(noise()))
+            let whine = sin(turn) + 0.45 * sin(2 * turn) + 0.15 * sin(3 * turn)
+            let motor = 0.045 * note * whine + carriage / PrintRoll.seekSpeed * 0.5 * motorRing.run(noise())
             thudPhase += 140 / rate
             let stop = thud * sin(Float(thudPhase * 2 * Double.pi)) * 0.3
             thud *= thudDecay
@@ -169,7 +176,7 @@ final class PrinterVoice {
             // the paper's ratchet
             let knock = tick * noise()
             tick *= tickDecay
-            let paper = 0.15 * knock + 1.8 * feedA.run(knock) + 1.2 * feedB.run(knock)
+            let paper = 0.3 * knock + 2.2 * feedA.run(knock) + 1.6 * feedB.run(knock)
             gain += (heardGain - gain) * 0.002
             out[i] = tanh((pins + motor + stop + shift + paper) * 0.55 * gain)
         }

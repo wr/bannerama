@@ -51,12 +51,16 @@ struct PrintMoment {
 }
 
 final class PrintRoll {
-    // how fast the printer goes at real speed
-    static let printSpeed: Float = 9        // inches a second across the paper, pins firing
-    static let seekSpeed: Float = 20        // without
-    static let lineFeed = 0.075             // seconds to step the paper on one band
+    // How fast the printer goes at real speed. These are measured from a real ImageWriter II
+    // printing graphics at 144 dots to the inch, the density a banner is sent at: the pins fire
+    // on a fixed clock of about 1435 columns a second, so the head crosses 1435 / 144 inches a
+    // second, and a pass and its turn at the end take about a quarter of a second longer.
+    static let pinClock: Float = 1435       // columns a second, whatever the density
+    static let printSpeed: Float = 1435.0 / 144   // inches a second across the paper, pins firing
+    static let seekSpeed: Float = 24        // without: a dash over blank paper
+    static let lineFeed = 0.14              // seconds to step the paper on one band
     static let formFeed: Float = 5          // inches a second when the paper runs through
-    static let ribbonShift = 0.11           // seconds to bring another ink in front of the pins
+    static let ribbonShift = 0.2            // seconds to bring another ink in front of the pins
     static let tile = 512                   // the finished picture is drawn in pieces this many pixels long
 
     let layout: Layout
@@ -167,7 +171,7 @@ final class PrintRoll {
                 if abs(head - from) > 0.02 {
                     add(.seek, band: b, done: done, to: from, Double(abs(head - from) / PrintRoll.seekSpeed) + 0.04)
                 }
-                add(.print, band: b, done: done, to: to, Double(abs(to - from) / PrintRoll.printSpeed) + 0.03)
+                add(.print, band: b, done: done, to: to, Double(abs(to - from) / PrintRoll.printSpeed) + 0.06)
                 done |= ink
             }
             if b < n - 1 { add(.feed, band: b + 1, done: 0, feedTo: feedAt(b + 1), PrintRoll.lineFeed) }
