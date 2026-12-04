@@ -77,6 +77,7 @@ struct ContentView: View {
     @State private var showPrint = env["BANNERAMA_PRINTPANEL"] != nil
     @State private var copies = 1
     @State private var autoMono = false                 // black and white was switched on by a printer with no color
+    @AppStorage(ReceiptPaper.key) private var receiptWidth = ReceiptPaper.mm58.rawValue   // the receipt printer's roll
 
     var body: some View {
         ZStack {
@@ -145,6 +146,8 @@ struct ContentView: View {
                 Picker("Printer", selection: $printerName) {
                     if printerName == nil { Text("No Printer").tag(String?.none) }
                     ForEach(NSPrinter.printerNames, id: \.self) { n in PrinterLabel(name: n).tag(String?.some(n)) }
+                    Divider()
+                    Label(receiptPrinterChoice, systemImage: "scroll").tag(String?.some(receiptPrinterChoice))
                 }
                 .pickerStyle(.menu)
                 .labelStyle(.titleAndIcon)
@@ -172,6 +175,7 @@ struct ContentView: View {
             refresh()
             withAnimation(.easeOut(duration: 0.2)) { fit() }
         }
+        .onChange(of: receiptWidth) { refresh(); withAnimation(.easeOut(duration: 0.2)) { fit() } }
         .onChange(of: caret) { showCaret() }
         .onChange(of: layout.length) { showCaret() }
         .onAppear { findPrinter() }
@@ -194,7 +198,7 @@ struct ContentView: View {
 
     /// Until one is chosen: the printer on this Mac that takes the banner as one long page, if any.
     func findPrinter() {
-        if let p = printerName, NSPrinter.printerNames.contains(p) { return }
+        if let p = printerName, NSPrinter.printerNames.contains(p) || p == receiptPrinterChoice { return }
         let points = Fanfold.paperLength(for: layout.length) * 72
         printerName = longPagePrinters(points: points).lazy.compactMap { printer(forQueue: $0)?.name }.first
             ?? NSPrinter.printerNames.first { $0 == NSPrintInfo.shared.printer.name } ?? NSPrinter.printerNames.first
@@ -489,7 +493,11 @@ struct PrintPanel: View {
     @Binding var copies: Int
     let close: () -> Void
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        if printer == receiptPrinterChoice { receiptBody } else { systemBody }
+    }
+
+    @ViewBuilder var systemBody: some View {
         let names = NSPrinter.printerNames
         let plan = printPlan(for: printer, layout: layout)
         let facts = describe(plan, layout)
@@ -512,6 +520,8 @@ struct PrintPanel: View {
                             ForEach(names, id: \.self) { n in
                                 PrinterLabel(name: n).tag(String?.some(n))
                             }
+                            Divider()
+                            Label(receiptPrinterChoice, systemImage: "scroll").tag(String?.some(receiptPrinterChoice))
                         }
                         .labelsHidden()
                     }
@@ -582,6 +592,7 @@ func customPage(forQueue queue: String) -> (width: ClosedRange<CGFloat>, height:
 
 /// Whether `printer` has color, from its description file. Unknown printers are taken to.
 func printsColor(_ printer: String?) -> Bool {
+    if printer == receiptPrinterChoice { return false }
     guard let printer, let q = queue(forPrinter: printer),
           let text = try? String(contentsOfFile: "/etc/cups/ppd/\(q).ppd", encoding: .isoLatin1),
           let line = text.split(separator: "\n").first(where: { $0.hasPrefix("*DefaultColorSpace:") }) else { return true }
@@ -644,6 +655,7 @@ func longPagePrinters(points: CGFloat) -> [String] {
 /// Works out how `layout` fits the paper in `printer` (the name people see), or in the default
 /// printer when there is none.
 @MainActor func printPlan(for printer: String?, layout: Layout) -> PrintPlan {
+    if printer == receiptPrinterChoice { return ReceiptPaper.chosen.plan(layout) }
     if let printer, let q = queue(forPrinter: printer), let c = customPage(forQueue: q), c.height.upperBound >= 2000 {
         if c.width.upperBound >= 611.5 {
             let plan = PrintPlan.onFanfold(layout)

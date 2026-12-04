@@ -32,5 +32,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Bannerama
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        # for printing on Bluetooth receipt printers; the system shows this when it asks
+        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "Bannerama uses Bluetooth to find your receipt printer and print banners on it."
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"

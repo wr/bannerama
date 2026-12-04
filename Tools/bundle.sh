@@ -58,6 +58,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
     <key>NSHumanReadableCopyright</key><string>Copyright © 2026 Wells Riley. GPL-3.0-or-later.</string>
     <key>NSPrincipalClass</key><string>NSApplication</string>
     <key>NSHighResolutionCapable</key><true/>
+    <key>NSBluetoothAlwaysUsageDescription</key><string>Bannerama uses Bluetooth to find your receipt printer and print banners on it.</string>
 $updates
 </dict>
 </plist>
