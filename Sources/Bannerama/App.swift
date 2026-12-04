@@ -11,7 +11,7 @@ struct BanneramaApp: App {
     var body: some Scene {
         // each banner is a file with a window of its own: see BannerDocument.swift
         DocumentGroup(newDocument: { BannerDocument() }) { file in
-            ContentView(banner: file.$document.banner, history: file.document.history, file: file.fileURL)
+            BannerWindow(document: file.document, file: file.fileURL)
                 .frame(minWidth: 980, minHeight: 560)
         }
         .defaultSize(width: 1280, height: 620)
@@ -70,6 +70,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 // MARK: the window
+
+/// One banner's window. It watches the banner's file itself, so a change shows at once even
+/// while a chooser is open over the window; the binding the system hands a document's window
+/// waits until the chooser closes.
+struct BannerWindow: View {
+    @ObservedObject var document: BannerDocument
+    var file: URL?
+    var body: some View {
+        ContentView(banner: $document.banner, history: document.history, file: file)
+    }
+}
 
 struct ContentView: View {
     @Binding var banner: Banner                         // the window's file: see BannerDocument.swift

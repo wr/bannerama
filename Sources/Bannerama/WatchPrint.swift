@@ -11,7 +11,7 @@ final class PrintRun: ObservableObject {
     @Published var finished = false
     @Published var drawn = 0                // bumped to draw again while stopped
     var time = 0.0                          // seconds into the print, at real speed
-    var speed = 16.0
+    var speed = 1.0
     var soundOn = true
     private var last: Date?
     private var sound: PrinterSound?
@@ -113,7 +113,7 @@ struct WatchPrint: View {
     @StateObject private var run = PrintRun()
     @State private var printed = 0                      // goes up when the banner changes, to print the new one
     @AppStorage("printSound") private var soundOn = true
-    @AppStorage("printSpeed") private var speed = 16.0
+    @AppStorage("printSpeed") private var speed = 1.0
     @Environment(\.displayScale) private var displayScale
 
     static let speeds: [Double] = [1, 4, 16, 64]
