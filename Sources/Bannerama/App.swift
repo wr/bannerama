@@ -40,13 +40,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             writeSheet(banners.map { ($0.fill.name, Layout($0)) }, to: URL(fileURLWithPath: path))
             exit(0)
         }
+        if let path = env["BANNERAMA_LINES"] {       // two lines in every split, in a few fonts
+            writeSheet(Banner.twoLineSamples(mono: env["BANNERAMA_MONO"] != nil), to: URL(fileURLWithPath: path))
+            exit(0)
+        }
         if env["BANNERAMA_PRINTCHECK"] != nil {      // which printer and paper Print would choose
             print("queues=\(longPagePrinters(points: 5544)) names=\(NSPrinter.printerNames)")
             for name in NSPrinter.printerNames { print("\(name): \(printPlan(for: name, layout: Layout(Banner())))") }
             exit(0)
         }
         if let path = env["BANNERAMA_PDF"] {         // for checking the print pages without a panel
-            printBanner(Banner(mono: env["BANNERAMA_MONO"] != nil), printer: env["BANNERAMA_PRINTER"], savingTo: URL(fileURLWithPath: path))
+            printBanner(Banner(mono: env["BANNERAMA_MONO"] != nil).with(env), printer: env["BANNERAMA_PRINTER"], savingTo: URL(fileURLWithPath: path))
             if env["BANNERAMA_PRINTER"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { exit(0) } }
         }
         if env["BANNERAMA_DEBUG"] != nil {
@@ -61,7 +65,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 // MARK: the window
 
 struct ContentView: View {
-    @State private var banner = { var b = Banner(mono: env["BANNERAMA_MONO"] != nil); if let t = env["BANNERAMA_TEXT"] { b.text = t }; return b }()
+    @State private var banner = { var b = Banner(mono: env["BANNERAMA_MONO"] != nil); if let t = env["BANNERAMA_TEXT"] { b.text = t }; return b.with(env) }()
+    @State private var line = 0                         // the line typing goes on: 0 is the first, 1 the second
     @State private var paper: CGImage?
     @State private var layout = Layout(Banner())
     @State private var shape = PaperShape.fanfold(Layout(Banner()))   // the paper in the chosen printer
@@ -84,7 +89,7 @@ struct ContentView: View {
                 Marquee(image: paper) { scrolling = false }
                     .transition(.opacity)
             } else {
-                PaperView(image: paper, layout: layout, paper: shape, text: banner.text, left: $banner.left, right: $banner.right,
+                PaperView(image: paper, layout: layout, paper: shape, words: [banner.text, banner.text2], line: $line, left: $banner.left, right: $banner.right,
                           scale: scale, origin: origin, viewSize: $viewSize, caret: $caret, anchor: $anchor, typing: $typing,
                           fit: { fit() }, zoom: zoom, pan: pan, insert: insert, command: command)
                     .overlay(alignment: .bottom) { bar.padding(.bottom, 18) }
@@ -99,7 +104,7 @@ struct ContentView: View {
                     }
             }
         }
-        .navigationTitle(banner.text.isEmpty ? "New Banner" : banner.text)
+        .navigationTitle(banner.isBlank ? "New Banner" : banner.title)
         .navigationSubtitle(subtitle)
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)   // the desk runs up behind the toolbar
         .toolbar(removing: .title)                                   // the name and paper sit on glass instead, below
@@ -107,8 +112,8 @@ struct ContentView: View {
             ToolbarItem(placement: .navigation) {
                 Menu {
                     ForEach(Banner.readyMade.indices, id: \.self) { i in
-                        Button(Banner.readyMade[i].text) {
-                            anchor = nil; caret = Banner.readyMade[i].text.count
+                        Button(Banner.readyMade[i].title) {
+                            line = 0; anchor = nil; caret = Banner.readyMade[i].text.count
                             var b = Banner.readyMade[i]; b.mono = banner.mono
                             banner = b
                             fit(Layout(b))
@@ -120,7 +125,7 @@ struct ContentView: View {
             ToolbarItem(placement: .navigation) {
                 // on glass like the buttons, so it reads on any desk
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(banner.text.isEmpty ? "New Banner" : banner.text).font(.headline).lineLimit(1)
+                    Text(banner.isBlank ? "New Banner" : banner.title).font(.headline).lineLimit(1)
                     Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 .padding(.horizontal, 12)
@@ -172,6 +177,16 @@ struct ContentView: View {
             refresh()
             withAnimation(.easeOut(duration: 0.2)) { fit() }
         }
+        .onChange(of: line) {
+            // a second line coming or going changes the banner's length: show all of it again
+            let lines = layout.bands.count
+            refresh()
+            if layout.bands.count != lines { withAnimation(.easeOut(duration: 0.2)) { fit() } }
+        }
+        .onChange(of: showPrint) {
+            // what prints has no room for an empty second line, so the paper does not show one either
+            if showPrint, line == 1, banner.text2.isEmpty { line = 0; anchor = nil; caret = banner.text.count }
+        }
         .onChange(of: caret) { showCaret() }
         .onChange(of: layout.length) { showCaret() }
         .onAppear { findPrinter() }
@@ -182,13 +197,13 @@ struct ContentView: View {
 
     /// Lays the banner out again and redraws it on the chosen printer's paper.
     func refresh() {
-        let L = Layout(banner)
+        let L = Layout(banner, open: line == 1)
         let plan = printPlan(for: printerName, layout: L)
         layout = L
         shape = paperShape(plan, L)
         let d = describe(plan, L)
         facts = (d.paper, d.size)
-        caret = min(caret, banner.text.count)
+        caret = min(caret, banner[line].count)
         paper = renderPaper(L, on: shape, ppi: 64)       // 8 pixels to a cell, so cell edges land on pixels
     }
 
@@ -253,17 +268,18 @@ struct ContentView: View {
 
     /// Slides the paper along if the typing caret has left the canvas.
     func showCaret() {
-        guard scale > 0, viewSize.width > 0, !layout.carets.isEmpty else { return }
-        let c = layout.carets[max(0, min(caret, layout.carets.count - 1))]
+        let carets = layout.band(line).carets
+        guard scale > 0, viewSize.width > 0, !carets.isEmpty else { return }
+        let c = carets[max(0, min(caret, carets.count - 1))]
         let x = origin.x + c * layout.cell * scale, edge: CGFloat = 70
         if x > viewSize.width - edge { origin.x -= x - (viewSize.width - edge) }
         else if x < edge { origin.x += edge - x }
     }
 
-    var typed: Typing { Typing(text: banner.text, caret: caret, anchor: anchor) }
+    var typed: Typing { Typing(text: banner[line], caret: caret, anchor: anchor) }
     func take(_ t: Typing) {
         anchor = t.anchor; caret = t.caret
-        if banner.text != t.text { banner.text = t.text }
+        if banner[line] != t.text { banner[line] = t.text }
     }
 
     func insert(_ s: String) {
@@ -273,6 +289,10 @@ struct ContentView: View {
 
     func command(_ sel: Selector) {
         var t = typed
+        if let to = crossLines(NSStringFromSelector(sel), line: line, caret: caret, selecting: t.selection != nil, banner: banner, layout: layout) {
+            line = to.line; caret = to.caret; anchor = nil
+            return
+        }
         if let copied = t.perform(NSStringFromSelector(sel)) {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(copied, forType: .string)
@@ -314,6 +334,8 @@ struct ContentView: View {
             }
             .labelsHidden().fixedSize()
             .help("Trim along the edges")
+            LinesMenu(banner: $banner) { if banner.text2.isEmpty, line == 0 { line = 1; caret = 0; anchor = nil } }
+                .fixedSize()
             Divider().frame(height: 20)
             Slider(value: Binding(get: { log2(max(zoomRange.lowerBound, scale)) }, set: { zoom(by: pow(2, $0) / max(scale, 0.01), at: middle) }),
                    in: log2(zoomRange.lowerBound)...log2(zoomRange.upperBound)).frame(width: 90).controlSize(.small)
@@ -343,6 +365,7 @@ struct TypingSurface: NSViewRepresentable {
     let scroll: (CGFloat, CGFloat) -> Void     // move the paper by this many points
     let smart: () -> Void                      // a two-finger double tap
     let focus: (Bool) -> Void
+    var row: (CGFloat) -> Void = { _ in }      // how far down the paper (0 to 1) a click is, told before `press`
 
     func makeNSView(context: Context) -> Surface { let v = Surface(); v.owner = self; return v }
     func updateNSView(_ v: Surface, context: Context) { v.owner = self }
@@ -377,6 +400,7 @@ struct TypingSurface: NSViewRepresentable {
         private func along(_ event: NSEvent) -> CGFloat { convert(event.locationInWindow, from: nil).x / max(1, bounds.width) }
         override func mouseDown(with event: NSEvent) {
             window?.makeFirstResponder(self)
+            owner?.row(convert(event.locationInWindow, from: nil).y / max(1, bounds.height))
             owner?.press(along(event), event.clickCount, event.modifierFlags.contains(.shift))
         }
         override func mouseDragged(with event: NSEvent) { owner?.drag(along(event)) }
@@ -410,7 +434,8 @@ struct PaperView: View {
     let image: CGImage?
     let layout: Layout
     let paper: PaperShape
-    let text: String
+    let words: [String]              // the first line and the second
+    @Binding var line: Int
     @Binding var left: String?
     @Binding var right: String?
     let scale: CGFloat
@@ -452,15 +477,13 @@ struct PaperView: View {
     /// Everything that sits on the paper, laid out at `inch` points to the inch.
     func editor(inch: CGFloat) -> some View {
         let cell = layout.cell * inch
-        let carets = layout.carets
         func index(_ f: CGFloat) -> Int {
-            let c = (f * paper.length * inch - paper.start * inch) / cell
-            return carets.indices.min { abs(carets[$0] - c) < abs(carets[$1] - c) } ?? 0
+            layout.caret(in: line, nearest: (f * paper.length * inch - paper.start * inch) / cell)
         }
         return ZStack(alignment: .topLeading) {
             TypingSurface(insert: insert, command: command, press: { f, clicks, shift in
                 let i = index(f)
-                var t = Typing(text: text, caret: caret, anchor: anchor)
+                var t = Typing(text: words[line], caret: caret, anchor: anchor)
                 t.press(at: i, clicks: clicks, extend: shift)
                 anchor = t.anchor; caret = t.caret
                 if clicks == 1 && !shift { pressed = i }
@@ -473,9 +496,13 @@ struct PaperView: View {
                 pan(dx, dy)
             }, smart: {
                 withAnimation(.easeOut(duration: 0.2)) { fit() }
-            }, focus: { on in DispatchQueue.main.async { typing = on } })
-            PaperMarks(layout: layout, paper: paper, inch: inch, text: text, caret: caret, anchor: anchor,
-                       typing: typing, left: $left, right: $right)
+            }, focus: { on in DispatchQueue.main.async { typing = on } }, row: { f in
+                // a click on the other line moves the typing there
+                let to = layout.line(atRow: (f * paper.width - paper.top) / layout.cell)
+                if to != line { line = to; anchor = nil; caret = min(caret, words[to].count) }
+            })
+            PaperMarks(layout: layout, paper: paper, inch: inch, text: words.joined(), caret: caret, anchor: anchor,
+                       typing: typing, left: $left, right: $right, line: line)
         }
     }
 }
@@ -555,7 +582,7 @@ struct PrintPanel: View {
                 Button("Print") { printBanner(banner, printer: printer, copies: copies) }
                     .buttonStyle(.glassProminent).controlSize(.large)
                     .keyboardShortcut(.defaultAction)
-                    .disabled(banner.text.isEmpty || printer == nil)
+                    .disabled(banner.isBlank || printer == nil)
             }
         }
         .padding(18)
