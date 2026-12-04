@@ -58,6 +58,10 @@ final class BannerRenderer: UIPrintPageRenderer {
         ctx.translateBy(x: p.minX, y: p.minY)
         // from here x runs along the banner and y down it; turned, the banner's top is at the right edge
         if turned { ctx.translateBy(x: p.width, y: 0); ctx.rotate(by: .pi / 2) }
+        // A strip on a page that lies sideways is turned onto the roll by the print screen, and
+        // it turns it so the banner's end would come out first. So for the printer, not for the
+        // preview, the strip is drawn the other way round and comes out from its start.
+        if !turned, printing, case .strip = plan { ctx.translateBy(x: p.width, y: p.height); ctx.rotate(by: .pi) }
         let across = turned ? p.width : p.height
         var ribbon = false
         switch plan {
