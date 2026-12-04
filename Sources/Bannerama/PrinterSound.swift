@@ -221,9 +221,10 @@ final class PrinterVoice {
             motorPhase += 797 * pitch * Double(1 + 0.003 * waver + 0.012 * drift) / rate
             if motorPhase >= 1 { motorPhase -= 1 }
             let turn = Float(motorPhase * 2 * Double.pi)
-            // (the real one is fainter while the pins are firing than when the head crosses alone)
+            // (the real one is fainter while the pins are firing than when the head crosses alone;
+            // it came down with the pins when they were softened, or it whistles over them)
             busy += ((pinLevel > 0.02 ? 1 : 0) - busy) * 0.002
-            let motor = 0.04 * note * (1 - 0.6 * busy) * (1 + 0.08 * waver + 0.05 * flutter + 1.2 * drift) * (sin(turn) + 0.25 * sin(2 * turn))
+            let motor = 0.026 * note * (1 - 0.6 * busy) * (1 + 0.08 * waver + 0.05 * flutter + 1.2 * drift) * (sin(turn) + 0.25 * sin(2 * turn))
             // a knock: a soft burst of noise through low, dull rings
             rap += (knock - rap) * 0.006
             knock *= knockDecay
