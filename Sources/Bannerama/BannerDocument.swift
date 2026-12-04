@@ -23,7 +23,7 @@ final class BannerDocument: ReferenceFileDocument {
     }
 
     func fileWrapper(snapshot: Banner, configuration: WriteConfiguration) throws -> FileWrapper {
-        FileWrapper(regularFileWithContents: try BannerFile.data(for: snapshot))
+        FileWrapper(regularFileWithContents: try BannerFile.file(for: snapshot))
     }
 }
 

@@ -1,6 +1,7 @@
 // Saving and opening: a banner comes back from its file the same, files from other versions
 // still open, and Undo steps back through changes in order.
 import XCTest
+import ImageIO
 @testable import Bannerama
 
 final class BannerFileTests: XCTestCase {
@@ -183,5 +184,27 @@ final class BannerFileTests: XCTestCase {
         XCTAssertEqual(name { $0.right = nil }, "Picture")
         XCTAssertEqual(name { $0.mono = true }, "Ink")
         XCTAssertEqual(name { $0 = Banner.allReadyMade[1] }, "Banner")
+    }
+
+    /// The saved file is a picture any program can show, with the banner inside it.
+    func testTheFileIsAPictureWithTheBannerInside() throws {
+        var b = Banner(); b.text = "Welcome Home"; b.text2 = "Sam"
+        let file = try BannerFile.file(for: b)
+        XCTAssertEqual(try BannerFile.banner(from: file), b)
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(file as CFData, nil))
+        XCTAssertEqual(CGImageSourceGetType(source) as String?, "public.png")
+        let picture = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        XCTAssertGreaterThan(picture.width, picture.height)
+        XCTAssertEqual(try BannerFile.file(for: b), file)           // the same banner, the same file
+    }
+
+    func testAPictureWithNoBannerInsideIsNotABanner() throws {
+        let plain = Export.png(Banner(), ExportSettings(look: .onPaper, size: .small))
+        XCTAssertNil(PNGChunk.find(in: plain))
+        XCTAssertThrowsError(try BannerFile.banner(from: plain))
+    }
+
+    func testTheChecksumIsThePNGOne() {
+        XCTAssertEqual(PNGChunk.crc(Array("IEND".utf8)), 0xAE42_6082)
     }
 }

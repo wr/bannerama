@@ -63,6 +63,9 @@ final class PrinterVoice {
     private var rustle: Float = 0, hiss: Float = 0, softer: Float = 0
     private var ratchetPhase = 0.0, ratchetStep = 230.0, tick: Float = 0
     private var tickA: Ring, tickB: Ring
+    // the shuffle after homing: a quick, uneven rattle with a ring near 1900 Hz
+    private var shuffle: Float = 0, scuffPhase = 0.0, scuffStep = 400.0, scuff: Float = 0
+    private var scuffA: Ring, scuffB: Ring, scuffC: Ring
     // the motor's slow unsteadiness
     private var wobblePhase = 0.0, flutterPhase = 0.0, drift: Float = 0
     // the paper
@@ -74,6 +77,7 @@ final class PrinterVoice {
         headA = Ring(hz: 1350, q: 5, rate: rate); headB = Ring(hz: 2750, q: 7, rate: rate)
         headC = Ring(hz: 5000, q: 2.5, rate: rate); headD = Ring(hz: 8200, q: 2, rate: rate); caseRing = Ring(hz: 390, q: 3, rate: rate)
         tickA = Ring(hz: 700, q: 1.4, rate: rate); tickB = Ring(hz: 3000, q: 1.2, rate: rate)
+        scuffA = Ring(hz: 1880, q: 5, rate: rate); scuffB = Ring(hz: 520, q: 1.1, rate: rate); scuffC = Ring(hz: 4600, q: 1.3, rate: rate)
         knockA = Ring(hz: 330, q: 1.6, rate: rate); knockB = Ring(hz: 600, q: 1.8, rate: rate); knockC = Ring(hz: 1500, q: 1.2, rate: rate)
         func decay(_ seconds: Double) -> Float { Float(exp(-1 / (rate * seconds))) }
         pinDecay = decay(0.00028); knockDecay = decay(0.03)
@@ -93,12 +97,15 @@ final class PrinterVoice {
         switch s.kind {
         case .print: return 0.8
         case .seek: return abs(s.x1 - s.x0) > 0.3 ? min(1, 0.45 + abs(s.x1 - s.x0) / 6) : 0
-        case .home: return 1
-        case .settle: return 0.7
+        case .home: return 0.3          // the hum just stops; the knocks come a moment later
+        case .settle: return 0.6
         case .feed: return s.t1 - s.t0 > 0.3 ? 0.6 : 0
         default: return 0
         }
     }
+
+    /// The knocks after homing: seconds after the hum stops, and how hard.
+    static let settleKnocks: [(at: Double, hard: Float)] = [(0.16, 0.4), (0.235, 0.8), (0.435, 0.8)]
 
     /// And as it begins one. A line feed is a single soft knock.
     static func knock(entering s: PrintStep) -> Float {
@@ -144,19 +151,21 @@ final class PrinterVoice {
                 }
             }
         }
-        // a printer run fast rises in pitch a little, not by the whole speed, so it still buzzes
-        let pitch = speed > 0 ? pow(speed, 0.2) : 1
+        // run fast, the printer keeps its own notes: the pins and motors sound as they do at 1×
+        // and only the rhythm quickens. The knocks would run together into a buzz, so they fade.
+        let pitch = 1.0
+        let knocks = Float(min(1, 1.5 / max(1, speed)))
         let pinStep = Double(PrintRoll.pinClock) * pitch / rate
         let n = job.stepCount, steps = job.steps
         for i in 0..<count {
-            var singing: Float = 0, homing: Float = 0, running: Float = 0, dashing: Float = 0
+            var singing: Float = 0, homing: Float = 0, running: Float = 0, dashing: Float = 0, shuffling: Float = 0
             if step > 0 {
                 t += step
                 while index < n, t >= steps[index].t1 {
-                    knock = max(knock, PrinterVoice.knock(leaving: steps[index]))
+                    knock = max(knock, knocks * PrinterVoice.knock(leaving: steps[index]))
                     index += 1
                     guard index < n else { break }
-                    knock = max(knock, PrinterVoice.knock(entering: steps[index]))
+                    knock = max(knock, knocks * PrinterVoice.knock(entering: steps[index]))
                     switch steps[index].kind {
                     case .print: pinPhase = 1
                     case .settle: settled = 0
@@ -183,10 +192,13 @@ final class PrinterVoice {
                     case .home:
                         homing = 1
                     case .settle:
-                        // three knocks close together, then a shuffle
+                        // as the real one does it: a light knock and two firm ones, then two
+                        // bursts of shuffling with a breath between, and a last knock as it ends
                         let into = t - s.t0
-                        if settled < 3, into >= 0.05 + 0.17 * Double(settled) { knock = max(knock, 0.8); settled += 1 }
-                        if into > 0.5 { running = 2 }
+                        if settled < 3, into >= PrinterVoice.settleKnocks[settled].at {
+                            knock = max(knock, PrinterVoice.settleKnocks[settled].hard * knocks); settled += 1
+                        }
+                        if (into > 0.66 && into < 0.99) || (into > 1.08 && into < 1.3) { shuffling = 1 }
                     case .feed:
                         if s.t1 - s.t0 > 0.3 { running = 1 }
                     default: break
@@ -237,9 +249,18 @@ final class PrinterVoice {
             }
             let ticking = 0.75 * tickA.run(tick) + 1.2 * tickB.run(tick)
             tick = 0
+            shuffle += (shuffling - shuffle) * 0.004
+            scuffPhase += scuffStep / rate
+            if scuffPhase >= 1 {
+                scuffPhase -= 1
+                scuffStep = 400 * Double(1 + 0.5 * noise())
+                scuff = shuffle * (0.3 + 0.7 * abs(noise()))
+            }
+            let scuffing = 1.45 * scuffA.run(scuff) + 1.75 * scuffB.run(scuff) + 0.25 * scuffC.run(scuff)
+            scuff = 0
             let grit = noise()
             softer += (grit - softer) * 0.12
-            let air = ticking + 0.05 * hiss * (grit - softer)
+            let air = ticking + scuffing + 0.05 * hiss * (grit - softer)
             gain += (heardGain - gain) * 0.002
             out[i] = tanh((pins + motor + stop + paper + air) * 0.55 * gain)
         }

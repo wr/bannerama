@@ -1,4 +1,4 @@
-// Sharing a banner as a picture: the Share menu in the toolbar, the choices for an export, and on
+// Sharing a banner as a picture: the Share button in the toolbar, the choices for an export, and on
 // the Mac the File and Edit menu commands, the save panel and the share picker. The iPhone and
 // iPad app's own parts are in iOS/Sharing.swift.
 import SwiftUI
@@ -60,39 +60,22 @@ struct ExportPreview: View {
     }
 }
 
-/// The Share button in the toolbar: share the picture, copy it, or export it as a file.
-struct ShareMenu: View {
+/// The Share button in the toolbar: the system's share picker, with the banner as a picture.
+/// Copying and exporting are in the menus (the Mac's File and Edit, the Files menu on iPhone).
+struct ShareButton: View {
     let banner: Banner
     @AppStorage("exportLook") private var look = ExportLook.onPaper
-    #if os(iOS)
-    @State private var exporting = false
-    #endif
 
     var body: some View {
-        Menu {
-            #if os(macOS)
-            Button("Share…", systemImage: "square.and.arrow.up") { BannerExport.share(banner) }
-            Button("Copy as Picture", systemImage: "doc.on.doc") { BannerExport.copy(banner) }
-            Button("Export…", systemImage: "arrow.down.doc") { BannerExport.export(banner) }
-            #else
-            ShareLink(item: BannerPicture(banner: banner, settings: ExportSettings.saved.picture),
-                      preview: SharePreview(Export.fileName(banner),
-                                            image: BannerPicture(banner: banner, settings: ExportSettings(look: look, size: .small)))) {
-                Label("Share…", systemImage: "square.and.arrow.up")
-            }
-            Button("Copy as Picture", systemImage: "doc.on.doc") { copyBannerPicture(banner) }
-            Button("Export…", systemImage: "arrow.down.doc") { exporting = true }
-            #endif
-            Picker("Share and Copy", selection: $look) {
-                ForEach(ExportLook.allCases, id: \.self) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.inline)
-        } label: {
+        #if os(macOS)
+        Button { BannerExport.share(banner) } label: { Label("Share", systemImage: "square.and.arrow.up") }
+            .help("Share the banner as a picture")
+        #else
+        ShareLink(item: BannerPicture(banner: banner, settings: ExportSettings.saved.picture),
+                  preview: SharePreview(Export.fileName(banner),
+                                        image: BannerPicture(banner: banner, settings: ExportSettings(look: look, size: .small)))) {
             Label("Share", systemImage: "square.and.arrow.up")
         }
-        .help("Share the banner as a picture, copy it, or export it")
-        #if os(iOS)
-        .sheet(isPresented: $exporting) { ExportSheet(banner: banner) }
         #endif
     }
 }

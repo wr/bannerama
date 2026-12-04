@@ -1,5 +1,5 @@
 // The pieces of the window that the Mac app and the iPhone and iPad app both use: the tiles in
-// the choosers, the picture gallery, what sits on the paper, the desk under it and the marquee.
+// the choosers, the picture gallery, what sits on the paper and the desk under it.
 import SwiftUI
 
 // MARK: pictures of things, cached
@@ -207,37 +207,5 @@ struct Desk: View {
         let cg = ctx.makeImage()!
         cache[dark] = cg
         return Image(decorative: cg, scale: 2).interpolation(.none)
-    }
-}
-
-/// The banner running past from right to left, over and over. Click, tap or press Escape to stop.
-struct Marquee: View {
-    let image: CGImage
-    let stop: () -> Void
-    @State private var start = Date()
-    var body: some View {
-        GeometryReader { geo in
-            let h = min(geo.size.height * 0.62, 420)
-            let w = h * CGFloat(image.width) / CGFloat(max(1, image.height))
-            TimelineView(.animation) { t in
-                let travel = geo.size.width + w
-                let x = geo.size.width - CGFloat(t.date.timeIntervalSince(start) * 260).truncatingRemainder(dividingBy: travel)
-                Image(decorative: image, scale: 2)
-                    .resizable().interpolation(.medium)
-                    .frame(width: w, height: h)
-                    .position(x: x + w / 2, y: geo.size.height / 2)
-            }
-        }
-        .background(Color.black)
-        .clipped()
-        .contentShape(Rectangle())
-        .onTapGesture(perform: stop)
-        #if os(macOS)
-        .onExitCommand(perform: stop)
-        .focusable()
-        .focusEffectDisabled()
-        #endif
-        .accessibilityLabel("Scrolling preview")
-        .accessibilityAddTraits(.isButton)
     }
 }

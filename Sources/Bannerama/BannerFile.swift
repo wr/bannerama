@@ -1,8 +1,14 @@
-// A banner as a file: `Name.bannerama`, a small piece of JSON that a person can read.
+// A banner as a file: `Name.bannerama`. The file is a picture of the banner on its paper (a PNG,
+// so Quick Look, Finder and anything else that shows pictures can show it with no help from the
+// app) with the banner itself tucked inside as a small piece of JSON that a person can read:
 //
 //     { "format": "bannerama", "version": 1,
 //       "banner": { "text": "Happy Birthday", "font": "BIT:Chicago", "fill": "Rainbow",
 //                   "trim": "Ribbon", "left": "Cake", "right": null, "mono": false } }
+//
+// The JSON rides in a chunk of the PNG called `baNr`, which picture programs skip. The app reads
+// only the JSON: the picture is for everything else. A file that is the JSON alone, as the first
+// builds saved, still opens.
 //
 // Reading is forgiving, so every version of the app opens every version of the file: a key this
 // version does not know is skipped, and a key that is missing, or holds something this version
@@ -16,8 +22,8 @@ import UniformTypeIdentifiers
 extension UTType {
     /// The banner file. The app's Info.plist declares it (Tools/bundle.sh for the Mac, iOS/Info.plist
     /// for iPhone and iPad). Run with no app bundle, `swift run`, it is found by its ending instead.
-    static let banneramaBanner = UTType(filenameExtension: BannerFile.ending, conformingTo: .json)
-        ?? UTType(exportedAs: "ee.wells.bannerama.banner", conformingTo: .json)
+    static let banneramaBanner = UTType(filenameExtension: BannerFile.ending, conformingTo: .png)
+        ?? UTType(exportedAs: "ee.wells.bannerama.banner", conformingTo: .png)
 }
 
 /// What is in a `.bannerama` file.
@@ -47,8 +53,14 @@ struct BannerFile: Codable {
         var errorDescription: String? { "This file is not a Bannerama banner." }
     }
 
-    /// The file's bytes for a banner. The keys are in A to Z order, so the same banner always
-    /// makes the same file.
+    /// The file's bytes for a banner: its picture, with the banner inside.
+    static func file(for banner: Banner) throws -> Data {
+        let picture = Export.png(banner, ExportSettings(look: .onPaper, size: .small))
+        return try PNGChunk.adding(data(for: banner), to: picture)
+    }
+
+    /// The banner as JSON, the part of the file the app reads. The keys are in A to Z order, so
+    /// the same banner always makes the same JSON.
     static func data(for banner: Banner) throws -> Data {
         let e = JSONEncoder()
         e.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -57,6 +69,7 @@ struct BannerFile: Codable {
 
     /// The banner in a file, exactly as it was saved.
     static func banner(from data: Data) throws -> Banner {
+        let data = PNGChunk.find(in: data) ?? data          // a picture with the banner inside, or the JSON alone
         guard let file = try? JSONDecoder().decode(BannerFile.self, from: data), file.format == "bannerama" else {
             throw Problem.notABanner
         }
@@ -65,6 +78,54 @@ struct BannerFile: Codable {
 
     /// The banner in a file, ready for this device: see `Banner.fitted`.
     static func open(_ data: Data) throws -> Banner { try banner(from: data).fitted() }
+}
+
+// MARK: the banner inside the picture
+
+/// One extra chunk in a PNG. A PNG is eight fixed bytes, then chunks: a length, a four-letter
+/// name, the bytes, and a checksum. A name that starts in lower case tells programs they may skip it.
+enum PNGChunk {
+    static let name = Array("baNr".utf8)
+    static let signature: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
+
+    /// `png` with `payload` in a chunk of its own, just before the chunk that ends the file.
+    static func adding(_ payload: Data, to png: Data) throws -> Data {
+        // the end chunk is always the last twelve bytes: no length, "IEND", its checksum
+        guard png.count > 20, png.starts(with: signature), Array(png.suffix(8).prefix(4)) == Array("IEND".utf8) else {
+            throw BannerFile.Problem.notABanner
+        }
+        var out = Data(png.dropLast(12))
+        func put(_ n: UInt32) { out.append(contentsOf: [UInt8(n >> 24), UInt8(n >> 16 & 255), UInt8(n >> 8 & 255), UInt8(n & 255)]) }
+        put(UInt32(payload.count))
+        out.append(contentsOf: name); out.append(payload)
+        put(crc(name + Array(payload)))
+        out.append(png.suffix(12))
+        return out
+    }
+
+    /// The bytes in the banner's chunk, or nil if `data` is not a PNG with one.
+    static func find(in data: Data) -> Data? {
+        let bytes = [UInt8](data)
+        guard bytes.starts(with: signature) else { return nil }
+        var at = 8
+        while at + 12 <= bytes.count {
+            let size = Int(bytes[at]) << 24 | Int(bytes[at + 1]) << 16 | Int(bytes[at + 2]) << 8 | Int(bytes[at + 3])
+            guard size >= 0, at + 12 + size <= bytes.count else { return nil }
+            if Array(bytes[at + 4..<at + 8]) == name { return Data(bytes[at + 8..<at + 8 + size]) }
+            at += 12 + size
+        }
+        return nil
+    }
+
+    /// The PNG checksum (CRC-32) of `bytes`.
+    static func crc(_ bytes: [UInt8]) -> UInt32 {
+        var c: UInt32 = 0xFFFF_FFFF
+        for b in bytes {
+            c ^= UInt32(b)
+            for _ in 0..<8 { c = c & 1 != 0 ? 0xEDB8_8320 ^ (c >> 1) : c >> 1 }
+        }
+        return ~c
+    }
 }
 
 // MARK: the banner's own keys

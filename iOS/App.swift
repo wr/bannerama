@@ -45,7 +45,6 @@ struct ContentView: View {
     @State private var scale: CGFloat = 0               // points to the inch; 0 until the canvas is measured
     @State private var origin = CGPoint.zero            // where the banner's top-left corner sits in the canvas
     @State private var viewSize = CGSize.zero
-    @State private var scrolling = env["BANNERAMA_SCROLL"] != nil
     @State private var watching = env["BANNERAMA_WATCH"] != nil     // Watch It Print is showing
     @State private var caret = (env["BANNERAMA_TEXT"] ?? Banner().text).count
     @State private var anchor: Int?
@@ -63,10 +62,6 @@ struct ContentView: View {
             if watching {
                 WatchPrint(banner: banner) { withAnimation { watching = false } }
                     .transition(.opacity)
-            } else if scrolling, let paper {
-                Marquee(image: paper) { withAnimation { scrolling = false } }
-                    .ignoresSafeArea()
-                    .transition(.opacity)
             } else {
                 canvas
                     .safeAreaInset(edge: .bottom) { bar.padding(.horizontal, 8).padding(.bottom, 6) }
@@ -77,9 +72,8 @@ struct ContentView: View {
         .navigationSubtitle(facts.size)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)   // the desk runs up behind the buttons
-        .toolbarColorScheme(scrolling ? .dark : nil, for: .navigationBar)   // the preview is black behind the title
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
                 Menu {
                     ForEach(Banner.readyMade.indices, id: \.self) { i in
                         Button(Banner.readyMade[i].title) {
@@ -89,26 +83,22 @@ struct ContentView: View {
                             fit(Layout(b))
                         }
                     }
-                } label: { Label("Ready-Made Banners", systemImage: "square.grid.2x2") }
-            }
-            ToolbarItemGroup(placement: .topBarTrailing) {
+                } label: { Label("Ready-Made Banners", systemImage: "rectangle.stack") }
+                .disabled(watching)
                 Button { let b = banner.surprised(); banner = b; withAnimation(.easeOut(duration: 0.2)) { fit(Layout(b)) } } label: {
                     Label("Surprise Me", systemImage: "wand.and.sparkles")
                 }
                 .keyboardShortcut("t")
-                Button { dropKeyboard(); withAnimation { watching = false; scrolling.toggle() } } label: {
-                    Label(scrolling ? "Stop" : "Scrolling Preview", systemImage: scrolling ? "stop.fill" : "play.fill")
+                .disabled(watching)
+                ShareButton(banner: banner)
+                Button { dropKeyboard(); withAnimation { watching.toggle() } } label: {
+                    Label(watching ? "Stop" : "Watch It Print", systemImage: watching ? "stop.fill" : "play.fill")
                 }
                 .keyboardShortcut("r")
-                ShareMenu(banner: banner)
-                Button { dropKeyboard(); withAnimation { scrolling = false; watching.toggle() } } label: {
-                    Label(watching ? "Stop" : "Watch It Print", systemImage: watching ? "stop.fill" : "printer.dotmatrix.fill")
-                }
-                .keyboardShortcut("w", modifiers: [.command, .shift])
             }
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
             ToolbarItem(placement: .topBarTrailing) {
-                Button { dropKeyboard(); scrolling = false; watching = false; showPrint = true } label: {
+                Button { dropKeyboard(); watching = false; showPrint = true } label: {
                     Label("Print", systemImage: "printer.fill")
                 }
                 .buttonStyle(.glassProminent)
@@ -449,7 +439,7 @@ struct ContentView: View {
 
     var fitButton: some View {
         Button { withAnimation(.easeOut(duration: 0.2)) { fit() } } label: {
-            Image(systemName: "arrow.up.left.and.arrow.down.right").frame(width: 28, height: 32)
+            Image(systemName: "arrow.up.left.and.down.right.magnifyingglass").frame(width: 28, height: 32)
         }
         .keyboardShortcut("0")
         .accessibilityLabel("Show the whole banner")
@@ -486,11 +476,6 @@ struct PrintSheet: View {
                     Text("Choose the paper in your printer. If the printer turns out to hold something else, the banner is fitted to that.")
                 }
                 if choice == .receipt { ReceiptSections() }
-                Section(facts.heading) {
-                    ForEach(Array(facts.steps.enumerated()), id: \.offset) { i, step in
-                        Label(step, systemImage: "\(i + 1).circle")
-                    }
-                }
             }
             .navigationTitle("Print")
             .navigationBarTitleDisplayMode(.inline)

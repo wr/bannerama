@@ -61,7 +61,7 @@ final class PrintRoll {
     static let lineFeed = 0.14              // seconds to step the paper on one band
     static let formFeed: Float = 3.3        // inches a second when the paper runs through
     static let homeSpeed: Float = 2.35      // when the head is run home at the start: slow, and humming
-    static let settle = 1.3                 // seconds of knocking and shuffling once it is home
+    static let settle = 1.32                // seconds of knocking and shuffling once it is home
     static let ribbonShift = 0.2            // seconds to bring another ink in front of the pins
     static let tile = 512                   // the finished picture is drawn in pieces this many pixels long
 
@@ -162,6 +162,7 @@ final class PrintRoll {
         add(.settle, band: 0, done: 0, PrintRoll.settle)
         add(.rest, band: 0, done: 0, 0.3)
         add(.feed, band: 0, done: 0, feedTo: feedAt(0), Double((feedAt(0) - feed) / PrintRoll.formFeed) + 0.1)
+        var owed = 0        // line feeds not yet taken
         for b in 0..<n {
             let c0 = Int(starts[b]), c1 = Int(starts[b + 1])
             var lo = [Int](repeating: Int.max, count: 9), hi = [Int](repeating: -1, count: 9)
@@ -171,6 +172,13 @@ final class PrintRoll {
                 for ink in Ribbon.order where any & ink != 0 { lo[Int(ink)] = min(lo[Int(ink)], y); hi[Int(ink)] = y }
             }
             var done: UInt8 = 0
+            // the paper steps on only when there is something to print, so a run of blank bands
+            // goes by in one quick feed, as the real printer takes several line feeds in a row
+            if owed > 0, hi.contains(where: { $0 >= 0 }) {
+                let far = feedAt(b) - feed
+                add(.feed, band: b, done: 0, feedTo: feedAt(b), PrintRoll.lineFeed + Double(far * Float(owed - 1) / Float(owed) / PrintRoll.formFeed))
+                owed = 0
+            }
             for ink in Ribbon.order where hi[Int(ink)] >= 0 {
                 if ribbon != ink { ribbon = ink; add(.ribbon, band: b, done: done, PrintRoll.ribbonShift) }
                 let a = Float(lo[Int(ink)]) / scale, z = Float(hi[Int(ink)] + 1) / scale
@@ -181,11 +189,12 @@ final class PrintRoll {
                 add(.print, band: b, done: done, to: to, Double(abs(to - from) / PrintRoll.printSpeed) + 0.06)
                 done |= ink
             }
-            if b < n - 1 { add(.feed, band: b + 1, done: 0, feedTo: feedAt(b + 1), PrintRoll.lineFeed) }
+            if b < n - 1 { owed += 1 }
         }
         // the head goes home and the end of the banner runs clear of the printer
         if head > 0.02 { add(.seek, band: n, done: 0, to: 0, Double(head / PrintRoll.seekSpeed) + 0.04) }
-        add(.feed, band: n, done: 0, feedTo: feed + 2.5, Double(2.5 / PrintRoll.formFeed) + 0.1)
+        let clear = feedAt(n - 1) + 2.5
+        add(.feed, band: n, done: 0, feedTo: clear, Double((clear - feed) / PrintRoll.formFeed) + 0.1)
         stepCount = list.count
         steps = .allocate(capacity: list.count)
         steps.initialize(from: list, count: list.count)

@@ -30,6 +30,7 @@ struct BannerFiles: ViewModifier {
     let show: (Banner) -> Void               // puts a banner on screen in place of this one
     @State private var opening = false
     @State private var saving = false
+    @State private var exporting = false
     @State private var problem: String?
     @Environment(\.undoManager) private var undo
 
@@ -44,6 +45,8 @@ struct BannerFiles: ViewModifier {
                             .keyboardShortcut("o")
                         Button("Save to Files…", systemImage: "square.and.arrow.down") { saving = true }
                             .keyboardShortcut("s")
+                        Button("Export as a Picture…", systemImage: "arrow.down.doc") { exporting = true }
+                        Button("Copy as Picture", systemImage: "doc.on.doc") { copyBannerPicture(banner) }
                         Divider()
                         Button("Undo", systemImage: "arrow.uturn.backward") { undo?.undo() }
                             .disabled(!(undo?.canUndo ?? false))
@@ -62,6 +65,7 @@ struct BannerFiles: ViewModifier {
                     if case .failure(let error) = result { problem = error.localizedDescription }
                 }
             }
+            .sheet(isPresented: $exporting) { ExportSheet(banner: banner) }
             .onOpenURL { open($0) }
             .onChange(of: banner) { WorkingBanner.keep(banner) }
             .alert("The banner could not be opened", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {

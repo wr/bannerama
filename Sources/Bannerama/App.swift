@@ -94,7 +94,6 @@ struct ContentView: View {
     @State private var scale: CGFloat = 0               // points to the inch; 0 until the window is measured
     @State private var origin = CGPoint.zero            // where the banner's top-left corner sits in the canvas
     @State private var viewSize = CGSize.zero
-    @State private var scrolling = env["BANNERAMA_SCROLL"] != nil
     @State private var watching = env["BANNERAMA_WATCH"] != nil     // Watch It Print is showing
     @State private var caret = (env["BANNERAMA_TEXT"] ?? Banner().text).count   // typing goes in before this character
     @State private var anchor: Int? = env["BANNERAMA_SELECT"].flatMap { Int($0) }   // the other end of the selection, if any
@@ -109,9 +108,6 @@ struct ContentView: View {
         ZStack {
             if watching {
                 WatchPrint(banner: banner) { withAnimation { watching = false } }
-                    .transition(.opacity)
-            } else if scrolling, let paper {
-                Marquee(image: paper) { scrolling = false }
                     .transition(.opacity)
             } else {
                 PaperView(image: paper, layout: layout, paper: shape, words: [banner.text, banner.text2], line: $line, left: $banner.left, right: $banner.right,
@@ -134,19 +130,6 @@ struct ContentView: View {
         .toolbar(removing: .title)                                   // the name and paper sit on glass instead, below
         .toolbar {
             ToolbarItem(placement: .navigation) {
-                Menu {
-                    ForEach(Banner.readyMade.indices, id: \.self) { i in
-                        Button(Banner.readyMade[i].title) {
-                            line = 0; anchor = nil; caret = Banner.readyMade[i].text.count
-                            var b = Banner.readyMade[i]; b.mono = banner.mono
-                            banner = b
-                            fit(Layout(b))
-                        }
-                    }
-                } label: { Label("Ready-Made Banners", systemImage: "square.grid.2x2") }
-                .help("Start from a ready-made banner")
-            }
-            ToolbarItem(placement: .navigation) {
                 // on glass like the buttons, so it reads on any desk
                 VStack(alignment: .leading, spacing: 0) {
                     Text(name).font(.headline).lineLimit(1)
@@ -158,21 +141,30 @@ struct ContentView: View {
             }
             ToolbarSpacer(.flexible)
             ToolbarItemGroup(placement: .primaryAction) {
+                // a ready-made banner and a surprise are two ways to a new look, so they sit together
+                Menu {
+                    ForEach(Banner.readyMade.indices, id: \.self) { i in
+                        Button(Banner.readyMade[i].title) {
+                            line = 0; anchor = nil; caret = Banner.readyMade[i].text.count
+                            var b = Banner.readyMade[i]; b.mono = banner.mono
+                            banner = b
+                            fit(Layout(b))
+                        }
+                    }
+                } label: { Label("Ready-Made Banners", systemImage: "rectangle.stack") }
+                .help("Start from a ready-made banner")
+                .disabled(watching)
                 Button { let b = banner.surprised(); banner = b; withAnimation(.easeOut(duration: 0.2)) { fit(Layout(b)) } } label: { Label("Surprise Me", systemImage: "wand.and.sparkles") }
                     .labelStyle(.titleAndIcon)
                     .help("A new look for the same words")
                     .keyboardShortcut("t")
-                Button { withAnimation { watching = false; scrolling.toggle() } } label: {
-                    Label(scrolling ? "Stop" : "Scrolling Preview", systemImage: scrolling ? "stop.fill" : "play.fill")
-                }
-                .help("Run the banner past like a marquee")
-                .keyboardShortcut("r")
-                ShareMenu(banner: banner)
-                Button { withAnimation { scrolling = false; showPrint = false; watching.toggle() } } label: {
-                    Label(watching ? "Stop" : "Watch It Print", systemImage: watching ? "stop.fill" : "printer.dotmatrix.fill")
+                    .disabled(watching)
+                ShareButton(banner: banner)
+                Button { withAnimation { showPrint = false; watching.toggle() } } label: {
+                    Label(watching ? "Stop" : "Watch It Print", systemImage: watching ? "stop.fill" : "play.fill")
                 }
                 .help("Watch and hear the banner come out of a dot matrix printer")
-                .keyboardShortcut("w", modifiers: [.command, .shift])
+                .keyboardShortcut("r")
             }
             ToolbarSpacer(.fixed)
             ToolbarItem(placement: .primaryAction) {
@@ -186,9 +178,10 @@ struct ContentView: View {
                 .pickerStyle(.menu)
                 .labelStyle(.titleAndIcon)
                 .help("The printer, which decides the paper the banner is shown on")
+                .disabled(watching)        // the paper is out of sight while the banner prints
             }
             ToolbarItem(placement: .primaryAction) {
-                Button { withAnimation(.snappy(duration: 0.25)) { scrolling = false; watching = false; showPrint.toggle() } } label: {
+                Button { withAnimation(.snappy(duration: 0.25)) { watching = false; showPrint.toggle() } } label: {
                     Label("Print", systemImage: "printer.fill")
                 }
                 .labelStyle(.titleAndIcon)
@@ -380,7 +373,7 @@ struct ContentView: View {
                 .accessibilityLabel("Zoom")
                 .help("Zoom. You can also pinch on the trackpad, and scroll to move the paper.")
             Button { withAnimation(.easeOut(duration: 0.2)) { fit() } } label: {
-                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                Image(systemName: "arrow.up.left.and.down.right.magnifyingglass")
             }
             .buttonStyle(.borderless)
             .keyboardShortcut("0")
@@ -609,14 +602,6 @@ struct PrintPanel: View {
                     .foregroundStyle(.secondary).font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider()
-            VStack(alignment: .leading, spacing: 6) {
-                Text(facts.heading).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                ForEach(Array(facts.steps.enumerated()), id: \.offset) { i, step in
-                    Label(step, systemImage: "\(i + 1).circle").fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .font(.callout)
             HStack {
                 Button("Printers & Scanners…") {
                     NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Print-Scan-Settings.extension")!)

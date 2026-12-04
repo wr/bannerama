@@ -15,7 +15,7 @@
     <array><dict>
         <key>UTTypeIdentifier</key><string>ee.wells.bannerama.banner</string>
         <key>UTTypeDescription</key><string>Bannerama Banner</string>
-        <key>UTTypeConformsTo</key><array><string>public.json</string></array>
+        <key>UTTypeConformsTo</key><array><string>public.png</string></array>
         <key>UTTypeTagSpecification</key><dict>
             <key>public.filename-extension</key><array><string>bannerama</string></array>
         </dict>
