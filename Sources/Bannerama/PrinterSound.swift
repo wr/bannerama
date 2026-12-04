@@ -50,7 +50,10 @@ final class PrinterVoice {
     private var headA: Ring, headB: Ring, headC: Ring, headD: Ring, caseRing: Ring
     private let pinDecay: Float
     // the carriage
-    private var motorPhase = 0.0
+    private var motorPhase = 0.0, underPhase = 0.0
+    // the motor is never steady: its strength swells and its note wanders, at random
+    private var swell: Float = 0, wander: Float = 0, whoosh: Ring
+    private let swellRate: Float, swellGain: Float, wanderRate: Float, wanderGain: Float
     private var note: Float = 0             // how much of the motor's steady note is sounding
     private var busy: Float = 0             // how much the pins are firing just now
     private var home: Float = 0             // how much of the hum of a long run is sounding
@@ -79,6 +82,10 @@ final class PrinterVoice {
         tickA = Ring(hz: 700, q: 1.4, rate: rate); tickB = Ring(hz: 3000, q: 1.2, rate: rate)
         scuffA = Ring(hz: 1880, q: 5, rate: rate); scuffB = Ring(hz: 520, q: 1.1, rate: rate); scuffC = Ring(hz: 4600, q: 1.3, rate: rate)
         knockA = Ring(hz: 330, q: 1.6, rate: rate); knockB = Ring(hz: 600, q: 1.8, rate: rate); knockC = Ring(hz: 1500, q: 1.2, rate: rate)
+        whoosh = Ring(hz: 1900, q: 1.1, rate: rate)
+        // noise smoothed to change only so many times a second, brought back up to full size
+        func slow(_ hz: Double) -> (Float, Float) { let a = 2 * Double.pi * hz / rate; return (Float(a), Float((3 * (2 - a) / a).squareRoot())) }
+        (swellRate, swellGain) = slow(4); (wanderRate, wanderGain) = slow(12)
         func decay(_ seconds: Double) -> Float { Float(exp(-1 / (rate * seconds))) }
         pinDecay = decay(0.00028); knockDecay = decay(0.03)
     }
@@ -218,13 +225,22 @@ final class PrinterVoice {
             flutterPhase += 23 / rate; if flutterPhase >= 1 { flutterPhase -= 1 }
             drift += (noise() - drift) * 0.0004
             let waver = sin(Float(wobblePhase * 2 * Double.pi)), flutter = sin(Float(flutterPhase * 2 * Double.pi))
-            motorPhase += 797 * pitch * Double(1 + 0.003 * waver + 0.012 * drift) / rate
-            if motorPhase >= 1 { motorPhase -= 1 }
+            // Measured on the real one: the note wanders about half a percent, a few to twenty
+            // times a second; its strength swings by a third, a few times a second; the octave is
+            // 9 dB under it and the note an octave below 19 dB under; and the mechanism rushes
+            // along with it, a band of noise around 2000 Hz some 10 dB under the note.
+            swell += (noise() - swell) * swellRate
+            wander += (noise() - wander) * wanderRate
+            let step = 797 * pitch * Double(1 + 0.004 * wanderGain * wander + 0.001 * waver) / rate
+            motorPhase += step; if motorPhase >= 1 { motorPhase -= 1 }
+            underPhase += step / 2; if underPhase >= 1 { underPhase -= 1 }
             let turn = Float(motorPhase * 2 * Double.pi)
             // (the real one is fainter while the pins are firing than when the head crosses alone;
             // it came down with the pins when they were softened, or it whistles over them)
             busy += ((pinLevel > 0.02 ? 1 : 0) - busy) * 0.002
-            let motor = 0.026 * note * (1 - 0.6 * busy) * (1 + 0.08 * waver + 0.05 * flutter + 1.2 * drift) * (sin(turn) + 0.25 * sin(2 * turn))
+            let strength = max(0.25, 1 + 0.3 * swellGain * swell + 0.03 * flutter + 0.6 * drift)
+            let motor = 0.026 * note * (1 - 0.6 * busy) * strength
+                * (sin(turn) + 0.35 * sin(2 * turn) + 0.11 * sin(Float(underPhase * 2 * Double.pi)) + 0.85 * whoosh.run(noise()))
             // a knock: a soft burst of noise through low, dull rings
             rap += (knock - rap) * 0.006
             knock *= knockDecay
