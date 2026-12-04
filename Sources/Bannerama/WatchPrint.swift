@@ -235,7 +235,7 @@ struct WatchPrint: View {
     }
 
     var closeButton: some View {
-        Button("Close", action: close)
+        Button("Close") { run.close(); close() }      // the sound stops now, not when the preview has faded
             .keyboardShortcut(.cancelAction)
             .help("Go back to the banner")
     }

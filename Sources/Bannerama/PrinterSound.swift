@@ -6,9 +6,8 @@
 //   - the carriage motor holds one loud, steady note, 796 Hz, for as long as the head crosses
 //     at print speed, and makes only a rush of noise when it dashes over blank paper;
 //   - when the head runs home or makes a long dash it hums, a clean, steady 234 Hz with strong
-//     overtones and almost nothing above 2500 Hz;
-//   - the paper feeding is quiet and low, a lumpy rumble under 900 Hz with no hiss and no
-//     clear note, a third as loud as printing.
+//     overtones and almost nothing above 2500 Hz, and no noise with it;
+//   - the paper feeding makes no sound of its own that can be heard over the head and the pins.
 // Around them: the thump when the head stops, and the clunk of the ribbon bringing up another ink.
 import AVFoundation
 import Foundation
@@ -47,31 +46,24 @@ final class PrinterVoice {
     private var headA: Ring, headB: Ring, headC: Ring, caseRing: Ring
     private let pinDecay: Float
     // the carriage
-    private var carriage: Float = 0, motorPhase = 0.0, motorRing: Ring
+    private var motorPhase = 0.0
     private var note: Float = 0             // how much of the motor's steady note is sounding
     private var home: Float = 0             // how much of the hum of a long run is sounding
-    private var clatter: Float = 0, clatterPhase = 0.0      // the paper feed's uneven steps
-    private let clatterDecay: Float
-    private var dull1: Float = 0, dull2: Float = 0
-    private let dullStep: Float
     private var thud: Float = 0, thudPhase = 0.0
     private let thudDecay: Float
     // the ribbon
     private var clunk: Float = 0, clunkPhase = 0.0
     private let clunkDecay: Float
     // the paper
-    private var tickPhase = 0.0, tick: Float = 0, feedA: Ring, feedB: Ring, feedC: Ring
-    private let tickDecay: Float
+    private var tickPhase = 0.0
 
     init(job: PrintRoll, rate: Double) {
         self.job = job; self.rate = rate
         lock.initialize(to: os_unfair_lock())
         headA = Ring(hz: 1350, q: 5, rate: rate); headB = Ring(hz: 2750, q: 7, rate: rate)
         headC = Ring(hz: 4400, q: 6, rate: rate); caseRing = Ring(hz: 390, q: 3, rate: rate)
-        motorRing = Ring(hz: 700, q: 1.2, rate: rate)
-        feedA = Ring(hz: 298, q: 4, rate: rate); feedB = Ring(hz: 540, q: 3, rate: rate); feedC = Ring(hz: 148, q: 3, rate: rate)
         func decay(_ seconds: Double) -> Float { Float(exp(-1 / (rate * seconds))) }
-        pinDecay = decay(0.00028); thudDecay = decay(0.03); clunkDecay = decay(0.018); tickDecay = decay(0.0009); clatterDecay = decay(0.012); dullStep = Float(1 - exp(-2 * Double.pi * 700 / rate))
+        pinDecay = decay(0.00028); thudDecay = decay(0.03); clunkDecay = decay(0.018)
     }
     deinit { lock.deallocate() }
 
@@ -121,7 +113,7 @@ final class PrinterVoice {
         let pinStep = Double(PrintRoll.pinClock) * pitch / rate
         let n = job.stepCount, steps = job.steps
         for i in 0..<count {
-            var moving: Float = 0, singing: Float = 0, feeding: Float = 0, homing: Float = 0
+            var singing: Float = 0, homing: Float = 0
             if step > 0 {
                 t += step
                 while index < n, t >= steps[index].t1 {
@@ -132,7 +124,6 @@ final class PrinterVoice {
                     switch steps[index].kind {
                     case .ribbon: clunk = 1; clunkPhase = 0
                     case .print: pinPhase = 1
-                    case .feed: tickPhase = 1
                     default: break
                     }
                 }
@@ -141,7 +132,7 @@ final class PrinterVoice {
                     let u = Float(max(0, min(1, (t - s.t0) / (s.t1 - s.t0))))
                     switch s.kind {
                     case .print:
-                        moving = PrintRoll.printSpeed; singing = 1
+                        singing = 1
                         pinPhase += pinStep
                         if pinPhase >= 1 {
                             pinPhase -= 1
@@ -152,10 +143,7 @@ final class PrinterVoice {
                             }
                         }
                     case .seek:
-                        moving = PrintRoll.seekSpeed * sin(Float.pi * u)
                         if abs(s.x1 - s.x0) > 1.5 { homing = 1 }
-                    case .feed:
-                        feeding = 1
                     default: break
                     }
                 }
@@ -166,13 +154,12 @@ final class PrinterVoice {
             let pins = 0.45 * hit + 2.3 * headA.run(hit) + 2.9 * headB.run(hit) + 1.7 * headC.run(hit) + 1.0 * caseRing.run(hit)
             // the carriage motor: one steady note while the head crosses at print speed, with its
             // octave over it, and a rush of noise with no note when the head dashes or turns
-            carriage += (moving - carriage) * 0.004
             note += (singing - note) * 0.003
             motorPhase += 796 * pitch / rate
             if motorPhase >= 1 { motorPhase -= 1 }
             let turn = Float(motorPhase * 2 * Double.pi)
             let whine = sin(turn) + 0.45 * sin(2 * turn) + 0.15 * sin(3 * turn)
-            let motor = 0.14 * note * whine + carriage / PrintRoll.seekSpeed * 0.5 * motorRing.run(noise())
+            let motor = 0.14 * note * whine
             thudPhase += 140 / rate
             let stop = thud * sin(Float(thudPhase * 2 * Double.pi)) * 0.3
             thud *= thudDecay
@@ -187,17 +174,7 @@ final class PrinterVoice {
             if tickPhase >= 1 { tickPhase -= 1 }
             let hum = Float(tickPhase * 2 * Double.pi)
             let whir = sin(hum) + 0.5 * sin(2 * hum) + 0.55 * sin(3 * hum) + 0.15 * sin(4 * hum) + 0.14 * sin(5 * hum) + 0.25 * sin(6 * hum)
-            // the paper feeding: a quiet, low rumble with lumps where the mechanism rings, uneven
-            // from step to step, and nothing bright in it
-            tick += (feeding - tick) * 0.004
-            clatterPhase += 38 * pitch / rate
-            if clatterPhase >= 1 { clatterPhase -= 1; clatter = 0.5 + 0.5 * abs(noise()) }
-            clatter *= clatterDecay
-            // twice through a gentle low-pass, so nothing above about 700 Hz is left to hiss
-            dull1 += (noise() * (0.45 + clatter) - dull1) * dullStep
-            dull2 += (dull1 - dull2) * dullStep
-            let rush = 3 * dull2
-            let paper = 0.065 * home * whir + 0.3 * tick * (1.0 * feedC.run(rush) + 1.2 * feedA.run(rush) + 0.6 * feedB.run(rush))
+            let paper = 0.065 * home * whir
             gain += (heardGain - gain) * 0.002
             out[i] = tanh((pins + motor + stop + shift + paper) * 0.55 * gain)
         }
@@ -216,6 +193,11 @@ final class PrinterSound {
 
     init(job: PrintRoll) { self.job = job }
     deinit { stop() }
+
+    /// Every sound that is playing, so that closing a preview can stop it at once, before the
+    /// preview has finished fading from the window.
+    @MainActor private static let playing = NSHashTable<PrinterSound>.weakObjects()
+    @MainActor static func silence() { for s in playing.allObjects { s.stop() } }
 
     var isOn: Bool { engine?.isRunning ?? false }
     var position: Double? { voice?.position }
@@ -254,6 +236,7 @@ final class PrinterSound {
         engine.mainMixerNode.outputVolume = 0.8
         do { try engine.start() } catch { return }
         self.engine = engine; self.voice = voice
+        MainActor.assumeIsolated { PrinterSound.playing.add(self) }
         // headphones went in or out: the engine stops itself, so start it again
         watcher = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
             guard let self, self.engine != nil else { return }

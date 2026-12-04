@@ -223,6 +223,7 @@ struct ContentView: View {
         }
         .onChange(of: receiptWidth) { refresh(); withAnimation(.easeOut(duration: 0.2)) { fit() } }
         .onChange(of: caret) { showCaret() }
+        .onChange(of: watching) { if !watching { PrinterSound.silence() } }   // at once, however the preview was closed
         .onChange(of: layout.length) { showCaret() }
         .onAppear { findPrinter() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in findPrinter() }

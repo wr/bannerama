@@ -145,6 +145,7 @@ struct ContentView: View {
         }
         .onChange(of: receiptWidth) { refresh(); withAnimation(.easeOut(duration: 0.2)) { fit() } }
         .onChange(of: caret) { showCaret() }
+        .onChange(of: watching) { if !watching { PrinterSound.silence() } }   // at once, however the preview was closed
         .onChange(of: layout.length) { settle(); showCaret() }
         .onChange(of: viewSize) { old, new in
             if scale == 0 || old.width != new.width {
