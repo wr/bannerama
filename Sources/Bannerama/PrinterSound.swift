@@ -12,8 +12,7 @@
 //     octave at 466 the strongest part, slowly, and then three knocks and a second of shuffling;
 //   - a line feed is one soft knock. Paper running through, and the shuffle after homing, is a
 //     quiet ratchet: small ticks, a couple of hundred a second and not quite even, with no note;
-//   - the ribbon bringing up another ink could not be picked out on the recording. It is kept
-//     as a soft knock with a little ring, which is a guess.
+//   - the ribbon bringing up another ink makes no sound that could be picked out, so it has none.
 import AVFoundation
 import Foundation
 import os
@@ -66,9 +65,6 @@ final class PrinterVoice {
     private var tickA: Ring, tickB: Ring
     // the motor's slow unsteadiness
     private var wobblePhase = 0.0, flutterPhase = 0.0, drift: Float = 0
-    // the ribbon
-    private var clunk: Float = 0, clunkPhase = 0.0
-    private let clunkDecay: Float
     // the paper
     private var tickPhase = 0.0
 
@@ -80,7 +76,7 @@ final class PrinterVoice {
         tickA = Ring(hz: 700, q: 1.4, rate: rate); tickB = Ring(hz: 3000, q: 1.2, rate: rate)
         knockA = Ring(hz: 330, q: 1.6, rate: rate); knockB = Ring(hz: 600, q: 1.8, rate: rate); knockC = Ring(hz: 1500, q: 1.2, rate: rate)
         func decay(_ seconds: Double) -> Float { Float(exp(-1 / (rate * seconds))) }
-        pinDecay = decay(0.00028); knockDecay = decay(0.03); clunkDecay = decay(0.03)
+        pinDecay = decay(0.00028); knockDecay = decay(0.03)
     }
     deinit { lock.deallocate() }
 
@@ -110,7 +106,7 @@ final class PrinterVoice {
         case .print: return 0.7
         case .seek: return abs(s.x1 - s.x0) > 0.3 ? min(1, 0.45 + abs(s.x1 - s.x0) / 6) : 0
         case .home: return 0.9
-        case .feed, .ribbon: return 0.5
+        case .feed: return 0.5
         default: return 0
         }
     }
@@ -162,7 +158,6 @@ final class PrinterVoice {
                     guard index < n else { break }
                     knock = max(knock, PrinterVoice.knock(entering: steps[index]))
                     switch steps[index].kind {
-                    case .ribbon: clunk = 1; clunkPhase = 0
                     case .print: pinPhase = 1
                     case .settle: settled = 0
                     default: break
@@ -221,10 +216,6 @@ final class PrinterVoice {
             knock *= knockDecay
             let thump = rap * noise()
             let stop = 0.55 * knockA.run(thump) + 0.33 * knockB.run(thump) + 0.03 * knockC.run(thump)
-            // the ribbon coming up: a knock with a short ring
-            clunkPhase += 530 / rate
-            let shift = 0.1 * clunk * sin(Float(clunkPhase * 2 * Double.pi))
-            clunk *= clunkDecay
             // the head run home: a steady hum at 233 Hz with the overtones a real one has, the
             // octave strongest, coming in and out smoothly
             home += (homing - home) * 0.0015
@@ -250,7 +241,7 @@ final class PrinterVoice {
             softer += (grit - softer) * 0.12
             let air = ticking + 0.05 * hiss * (grit - softer)
             gain += (heardGain - gain) * 0.002
-            out[i] = tanh((pins + motor + stop + shift + paper + air) * 0.55 * gain)
+            out[i] = tanh((pins + motor + stop + paper + air) * 0.55 * gain)
         }
     }
 }
