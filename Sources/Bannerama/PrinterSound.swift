@@ -234,7 +234,11 @@ final class PrinterSound {
         }
         engine.attach(node)
         engine.connect(node, to: engine.mainMixerNode, format: format)
+        #if os(iOS)
+        engine.mainMixerNode.outputVolume = 0.35     // a phone's speaker is close and bright: well under the Mac's level
+        #else
         engine.mainMixerNode.outputVolume = 0.8
+        #endif
         do { try engine.start() } catch { return }
         self.engine = engine; self.voice = voice
         MainActor.assumeIsolated { PrinterSound.playing.add(self) }
