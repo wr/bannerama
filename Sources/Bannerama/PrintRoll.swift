@@ -117,22 +117,24 @@ final class PrintRoll {
         bandStart = .allocate(capacity: n + 1)
         for b in 0...n { bandStart[b] = Int32(min(W, Int((Double(b) * bandPx).rounded()))) }
 
-        // the same pixels as they look on paper, with a faint seam where each pass began
+        // the same pixels as they look on paper: each as heavy as the ribbon left it, with a
+        // faint seam where each pass began
         var shades = [(UInt8, UInt8, UInt8)](repeating: (0, 0, 0), count: 16)
         for bits in 1..<16 {
             let ink = Ribbon.ink(UInt8(bits))!
             shades[bits] = (UInt8(ink.r * 255), UInt8(ink.g * 255), UInt8(ink.b * 255))
         }
-        var seam = [Bool](repeating: false, count: W)
-        for b in 0..<n where Int(bandStart[b]) < W { seam[Int(bandStart[b])] = true }
+        var bandOf = [Int](repeating: 0, count: W)
+        for b in 0..<n { for x in Int(bandStart[b])..<Int(bandStart[b + 1]) { bandOf[x] = b } }
         for y in 0..<H {
             for x in 0..<W {
                 let p = px + y * stride + x * 4
                 let bits = Int(mask[y * W + x])
                 if bits == 0 { p[0] = 0; p[1] = 0; p[2] = 0; p[3] = 0; continue }
-                var (r, g, b) = shades[bits]
-                if seam[x] { r = r + (255 - r) / 6; g = g + (255 - g) / 6; b = b + (255 - b) / 6 }
-                p[0] = r; p[1] = g; p[2] = b; p[3] = 255
+                let (r, g, b) = shades[bits]
+                let band = bandOf[x], c0 = Int(bandStart[band])
+                let w = PrintRoll.weight(x: x - c0, y: y, band: band, wide: Int(bandStart[band + 1]) - c0, ppi: Float(ppi))
+                p[0] = UInt8(Float(r) * w); p[1] = UInt8(Float(g) * w); p[2] = UInt8(Float(b) * w); p[3] = UInt8(255 * w)
             }
         }
         let whole = ctx.makeImage()!
@@ -224,6 +226,42 @@ final class PrintRoll {
         return Float(n) / Float(c1 - c0)
     }
 
+    // MARK: ink that came off a ribbon
+
+    /// A number from 0 to 1 that is always the same for the same two numbers.
+    @inline(__always) static func chance(_ a: Int, _ b: Int) -> Float {
+        var h = (UInt32(truncatingIfNeeded: a) &* 0x9E37_79B1) ^ (UInt32(truncatingIfNeeded: b) &* 0x85EB_CA77)
+        h ^= h >> 15; h = h &* 0x2C1B_3C6D; h ^= h >> 12; h = h &* 0x297A_2D39; h ^= h >> 15
+        return Float(h & 0xFFFF) / 65535
+    }
+
+    /// The same, changing smoothly as `t` goes up.
+    @inline(__always) static func drift(_ seed: Int, _ t: Float) -> Float {
+        let i = Int(t.rounded(.down)), f = t - Float(i), s = f * f * (3 - 2 * f)
+        return chance(seed, i) * (1 - s) + chance(seed, i + 1) * s
+    }
+
+    /// How strongly each of the eight pins marks: no two are quite alike, which is what rules
+    /// faint lines along every pass.
+    static let pinMark: [Float] = [1, 0.96, 0.99, 0.93, 1, 0.97, 0.95, 0.99]
+
+    /// How heavily the ink went down at one pixel of a band, from 0 to 1, where 1 is the ink at
+    /// full strength and less lets the paper show through. A cloth ribbon never inks evenly:
+    /// one pass is a little fainter than the next, the ribbon is drier in some stretches than
+    /// others as the head crosses, each pin marks a little differently, and the weave leaves a
+    /// grain. `x` counts from the band's first pixel, `y` across the paper the way the head goes.
+    /// This is only for the picture on the screen; a real printer is still sent the pure inks.
+    @inline(__always) static func weight(x: Int, y: Int, band: Int, wide: Int, ppi: Float) -> Float {
+        let along = Float(y) / ppi                                      // inches into the sweep
+        let pin = min(7, x * 8 / max(1, wide))
+        let pass = 0.95 + 0.05 * chance(band, 11)
+        let dry = 1 - 0.09 * drift(band &* 31 &+ 7, along / 0.9)
+        let streak = 1 - 0.06 * drift(band &* 131 &+ pin &+ 1000, along / 0.3)
+        let grain = 1 - 0.05 * chance(x &+ band &* 977, y)
+        let seam: Float = x == 0 ? 0.86 : 1                             // where one pass meets the last
+        return pass * dry * streak * grain * pinMark[pin] * seam
+    }
+
     /// One band with only `inks` laid down, for the band the head is working on.
     func bandImage(_ band: Int, inks: UInt8) -> CGImage? {
         guard band >= 0, band < bandCount else { return nil }
@@ -238,7 +276,8 @@ final class PrintRoll {
             for x in 0..<w {
                 let p = px + (y * w + x) * 4
                 guard let ink = Ribbon.ink(mask[y * width + c0 + x] & inks) else { p[0] = 0; p[1] = 0; p[2] = 0; p[3] = 0; continue }
-                p[0] = UInt8(ink.r * 255); p[1] = UInt8(ink.g * 255); p[2] = UInt8(ink.b * 255); p[3] = 255
+                let k = 255 * CGFloat(PrintRoll.weight(x: x, y: y, band: band, wide: w, ppi: Float(ppi)))
+                p[0] = UInt8(ink.r * k); p[1] = UInt8(ink.g * k); p[2] = UInt8(ink.b * k); p[3] = UInt8(k)
             }
         }
         return ctx.makeImage()
