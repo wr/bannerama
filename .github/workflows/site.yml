@@ -1,13 +1,13 @@
 # Publishes the web page in site/ to the gh-pages branch, which GitHub Pages serves at
 # https://bannerama.wells.ee/. Tools/build_site.py builds it first, filling in the pages made
-# from Markdown files such as PRIVACY.md. The branch also holds appcast.xml, the list of
-# releases the Mac app reads; Tools/release.sh writes that file, and this leaves it alone.
+# from Markdown files: PRIVACY.md and CHANGELOG.md. The branch also holds appcast.xml, the list
+# of releases the Mac app reads; Tools/release.sh writes that file, and this leaves it alone.
 name: Publish site
 
 on:
   push:
     branches: [main]
-    paths: ['site/**', 'PRIVACY.md', 'Tools/build_site.py', 'Tools/md_to_release_notes.py', '.github/workflows/site.yml']
+    paths: ['site/**', 'PRIVACY.md', 'CHANGELOG.md', 'Tools/build_site.py', 'Tools/md_to_release_notes.py', '.github/workflows/site.yml']
   workflow_dispatch:
 
 permissions:

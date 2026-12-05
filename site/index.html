@@ -44,10 +44,71 @@
 <script src="print.js"></script>
 
 <main>
-  <img class="window" src="img/app.png" width="2652" height="1332"
-       alt="The Bannerama window on a Mac. A Happy Birthday banner in rainbow letters sits on fanfold paper, with a cake at each end. Below it are menus for the font, the color, black and white, and the trim. The toolbar has a printer menu set to ImageWriter II and a Print button.">
+  <section class="part">
+    <div class="strips">
+      <img src="img/class-of.png" width="3520" height="608"
+           alt="A blue two-line banner: Congratulations in large letters over Class of 2027 in small ones, with a graduation cap at each end.">
+      <img src="img/valentine.png" width="3520" height="608"
+           alt="A banner that says Be Mine. Its letters are filled with tiny hearts, and it has a heart at each end.">
+      <img src="img/halloween.png" width="4224" height="608"
+           alt="An orange banner that says Happy Halloween in blackletter, with a pumpkin at one end and a ghost at the other.">
+    </div>
+    <div class="card">
+      <h2>A look of its own</h2>
+      <p>Eleven bitmap fonts made for Bannerama, pixel by pixel, and the fonts already on your device.
+         A picture at each end, one line or two, fills and patterns for the letters, and a trim along
+         the edges. In color, or in crisp black and white.</p>
+    </div>
+  </section>
 
-  <p class="note">It prints on continuous fanfold, on a receipt roll, or on ordinary sheets you tape end to end, in color or in crisp black and white.</p>
+  <section class="part">
+    <div class="shots">
+      <img class="window" src="img/app.png" width="2652" height="1332"
+           alt="The Bannerama window on a Mac. A Happy Birthday banner in rainbow letters sits on fanfold paper, with a cake at each end. Below it are menus for the font, the color, black and white, and the trim. The toolbar has a printer menu set to ImageWriter II and a Print button.">
+      <img class="phone" src="img/iphone-print.png" width="552" height="1200"
+           alt="Bannerama on an iPhone, printing a rainbow banner. The fanfold paper runs up the screen out of a dot matrix printer, with a progress bar and speed buttons below.">
+    </div>
+    <div class="card">
+      <h2>See it before you print it</h2>
+      <p>You type straight onto the paper, at the banner’s real length. Watch It Print plays your
+         banner coming out of a dot matrix printer, noise and all: the printer at the top of this page
+         is the same one. Save a banner to come back to, or share it as a picture.</p>
+    </div>
+  </section>
+
+  <section class="part">
+    <div class="papers">
+      <figure class="fanfold">
+        <img src="img/welcome-home.png" width="4928" height="608"
+             alt="A Welcome Home banner in rainbow letters on one long strip of fanfold paper, with tractor holes down both edges.">
+        <figcaption>Continuous fanfold, in one unbroken strip</figcaption>
+      </figure>
+      <figure class="roll">
+        <img src="img/go-team.png" width="3520" height="608"
+             alt="A smaller black-and-white Go Team! banner on a plain strip of receipt paper.">
+        <figcaption>A receipt roll, shrunk to fit across it</figcaption>
+      </figure>
+      <figure class="sheets">
+        <div class="pages" role="img"
+             aria-label="A Bannerama banner printed on six sideways sheets of ordinary paper, trimmed and taped end to end.">
+          <i style="--n: 0"></i>
+          <i style="--n: 1"></i>
+          <i style="--n: 2"></i>
+          <i style="--n: 3"></i>
+          <i style="--n: 4"></i>
+          <i style="--n: 5"></i>
+        </div>
+        <figcaption>Ordinary sheets, trimmed and taped end to end</figcaption>
+      </figure>
+    </div>
+    <div class="card">
+      <h2>Prints on what you have</h2>
+      <p>Any ordinary printer, on pages you tape end to end. A receipt printer, as one strip off the
+         roll, Bluetooth ones included. A dot matrix printer with continuous paper, as one unbroken
+         strip, the way it used to be.</p>
+      <p class="small"><a href="help/">How to print on each</a></p>
+    </div>
+  </section>
 
   <section class="sheet last">
     <p class="get">
@@ -56,10 +117,15 @@
     </p>
     <p>Or <a href="https://github.com/wr/bannerama/releases/latest/download/Bannerama.dmg">download the Mac app directly</a>.
        It needs macOS 26, on Apple silicon or Intel, and keeps itself up to date.</p>
-    <p class="small">Bannerama is open source, by Wells Riley.
-       <a href="https://github.com/wr/bannerama">Source on GitHub</a>,
-       <a href="https://github.com/wr/bannerama/releases">every version</a>,
-       <a href="privacy/">privacy</a>.</p>
+    <p>No account, no ads, no tracking. Bannerama <a href="privacy/">collects nothing</a>.</p>
+    <p class="small">Bannerama is open source, by Wells Riley.</p>
+    <nav class="links small" aria-label="More about Bannerama">
+      <a href="help/">Help</a>
+      <a href="changes/">What’s new</a>
+      <a href="privacy/">Privacy</a>
+      <a href="https://github.com/wr/bannerama">Source on GitHub</a>
+      <a href="https://buymeacoffee.com/wellsworkshop">Buy me a coffee</a>
+    </nav>
   </section>
 </main>
 
