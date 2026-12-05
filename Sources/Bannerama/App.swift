@@ -19,6 +19,7 @@ struct BanneramaApp: App {
         .commands {
             CommandGroup(after: .appInfo) { CheckForUpdatesCommand() }
             ExportCommands()
+            CommandGroup(replacing: .help) { HelpCommand() }
         }
     }
 }

@@ -42,12 +42,14 @@ never check for updates.
 
 The page at [bannerama.wells.ee](https://bannerama.wells.ee/) is in `site/`. Its banners are
 pictures exported from the app. Some pages take their words from a Markdown file in the repo:
-the privacy page at `/privacy/` is `PRIVACY.md`. `Tools/build_site.py` fills those in and
-builds the whole site into `.build/site`. To look at it:
+the privacy page at `/privacy/` is `PRIVACY.md`, and what's new at `/changes/` is
+`CHANGELOG.md`. The picture link previews show is `.github/social-preview.png`.
+`Tools/build_site.py` puts those in and builds the whole site into `.build/site`. To look at it:
 
 ```bash
 python3 Tools/build_site.py && python3 -m http.server -d .build/site
 ```
 
-Then open http://localhost:8000. A change to `site/` or `PRIVACY.md` on `main` is built and
-published by itself, by `.github/workflows/site.yml`.
+Then open http://localhost:8000. A change to any of those on `main` is built and published by
+itself, by `.github/workflows/site.yml`. A release's notes in `CHANGELOG.md` reach the page the
+same way.
