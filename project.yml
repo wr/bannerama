@@ -32,9 +32,8 @@ targets:
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_FILE: iOS/Info.plist      # the banner file type; Xcode adds the keys below to it
+        INFOPLIST_FILE: iOS/Info.plist      # the banner file type and the opening screen; Xcode adds the keys below to it
         INFOPLIST_KEY_CFBundleDisplayName: Bannerama
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
         # for printing on Bluetooth receipt printers; the system shows this when it asks
         INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "Bannerama uses Bluetooth to find your receipt printer and print banners on it."
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
