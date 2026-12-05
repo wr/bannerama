@@ -1,6 +1,6 @@
 // The bitmap fonts (Windy, Leman, Hudson, Riviera and the rest), read at launch from
 // Fonts/homage.json: the copy inside the app, or the one in the package folder when the Mac app
-// is run with `swift run`. Each is a hand-drawn homage to one of the 1984 Macintosh fonts, made
+// is run with `swift run`. Each is a newly drawn homage to one of the 1984 Macintosh fonts, made
 // in the homage-fonts project and copied here by Tools/update_fonts.py.
 import Foundation
 
