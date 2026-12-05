@@ -87,6 +87,16 @@ final class BannerFileTests: XCTestCase {
         XCTAssertThrowsError(try BannerFile.banner(from: json(#"{ "format": "something else", "banner": {} }"#)))
     }
 
+    func testABannerSavedWithTheOldFontNamesOpensInTheNewFonts() {
+        XCTAssertEqual(BitFonts.all.count, 11)
+        XCTAssertEqual(BitFonts.pictureGroups.map(\.name), ["Nile", "Bayou"])
+        let old = Banner(text: "Hi", font: "BIT:Chicago", left: "Cairo 3", right: "Mobile 5").fitted()
+        XCTAssertEqual(old.font, "BIT:Windy")
+        XCTAssertEqual(old.left, "Nile 3")
+        XCTAssertEqual(old.right, "Bayou 5")
+        XCTAssertEqual(Banner(font: "Georgia-Bold", left: "Cake", right: nil).fitted().left, "Cake")
+    }
+
     func testAFontOrPictureThisDeviceLacksGivesWay() throws {
         let b = try BannerFile.open(json(#"{ "banner": { "font": "NoSuchFont-Bold", "left": "Hovercraft", "right": "Star" } }"#))
         XCTAssertEqual(b.font, Banner().font)

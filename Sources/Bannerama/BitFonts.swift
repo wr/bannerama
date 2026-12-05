@@ -1,7 +1,7 @@
-// The classic Mac bitmap fonts (Chicago, Geneva, New York, Monaco), read at launch from
-// Fonts/apple.json: the copy inside the app, or the one in the package folder when the Mac app
-// is run with `swift run`. They were decoded from Apple system disks:
-// the fonts are Apple's.
+// The bitmap fonts (Windy, Leman, Hudson, Riviera and the rest), read at launch from
+// Fonts/homage.json: the copy inside the app, or the one in the package folder when the Mac app
+// is run with `swift run`. Each is a newly drawn homage to one of the 1984 Macintosh fonts, made
+// in the homage-fonts project and copied here by Tools/update_fonts.py.
 import Foundation
 
 struct BitFont {
@@ -21,11 +21,31 @@ struct BitFont {
 enum BitFonts {
     static let prefix = "BIT:"
     private static let loaded = load()
-    /// The lettering fonts. The picture fonts (Cairo, Mobile) are pictures for the banner's ends instead.
+    /// The lettering fonts. The picture fonts (Nile, Bayou) are pictures for the banner's ends instead.
     static let all: [(name: String, font: BitFont)] = loaded.filter { !pictureFonts.contains($0.name) }
-    static let pictureFonts = ["Cairo", "Mobile"]
+    static let pictureFonts = ["Nile", "Bayou"]
 
-    /// Each picture font's drawings as square black pictures, named "Cairo 1", "Cairo 2", …
+    /// What each font was called in version 0.1, which carried Apple's own fonts. A banner saved
+    /// then opens in the font, or with the picture, that took its place.
+    private static let renamed = [
+        "Chicago": "Windy", "Geneva": "Leman", "Geneva 12": "Leman 12", "New York": "Hudson",
+        "New York 12": "Hudson 12", "Monaco": "Riviera", "San Francisco": "Ransom", "Athens": "Attica",
+        "London": "Thames", "Los Angeles": "Sunset", "Venice": "Lagoon", "Cairo": "Nile", "Mobile": "Bayou",
+    ]
+    /// A saved font's name as it is today: "BIT:Chicago" is now "BIT:Windy".
+    static func current(font id: String) -> String {
+        guard id.hasPrefix(prefix), let new = renamed[String(id.dropFirst(prefix.count))] else { return id }
+        return prefix + new
+    }
+    /// A saved picture's name as it is today: "Cairo 3" is now "Nile 3".
+    static func current(picture name: String) -> String {
+        for (old, new) in renamed where name.hasPrefix(old + " ") && Int(name.dropFirst(old.count + 1)) != nil {
+            return new + name.dropFirst(old.count)
+        }
+        return name
+    }
+
+    /// Each picture font's drawings as square black pictures, named "Nile 1", "Nile 2", …
     private static let pictureSets: [(name: String, pictures: [(String, [String])])] = loaded
         .filter { pictureFonts.contains($0.name) }
         .map { f in
@@ -55,8 +75,8 @@ enum BitFonts {
         // An app bundle carries the file in its Resources; `swift run` reads it from the package folder.
         let package = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let url = ProcessInfo.processInfo.environment["BANNERAMA_FONTFILE"].map { URL(fileURLWithPath: $0) }
-            ?? Bundle.main.url(forResource: "apple", withExtension: "json")
-            ?? package.appendingPathComponent("Fonts/apple.json")
+            ?? Bundle.main.url(forResource: "homage", withExtension: "json")
+            ?? package.appendingPathComponent("Fonts/homage.json")
         guard let data = try? Data(contentsOf: url),
               let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return [] }
         return list.compactMap { f in

@@ -31,7 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ n: Notification) {
         NSApp.setActivationPolicy(.regular)          // run from `swift run`, with no app bundle
         NSApp.activate(ignoringOtherApps: true)
-        _ = Updater.shared                           // starts the scheduled update checks
+        Updater.start()                              // the scheduled update checks; nothing in an App Store build
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
             NSApp.activate(ignoringOtherApps: true)
             NSApp.windows.first { $0.isVisible }?.makeKeyAndOrderFront(nil)

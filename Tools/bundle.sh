@@ -1,24 +1,46 @@
 #!/bin/sh
 # Builds Bannerama.app in .build, with the icon from Icon/Bannerama.icon (an Icon Composer file)
-# and the bitmap fonts from Fonts/apple.json inside it. The app is not signed: Tools/release.sh
+# and the bitmap fonts from Fonts/homage.json inside it. The app is not signed: Tools/release.sh
 # does that. `swift run Bannerama` still works, but only an app bundle can carry the icon.
 # Run from the package folder:  Tools/bundle.sh   then   open .build/Bannerama.app
 #
 # Optional settings, which Tools/release.sh fills in:
-#   BANNERAMA_VERSION    the version people see (default 0.1)
+#   BANNERAMA_VERSION    the version people see (default 1.0)
 #   BANNERAMA_BUILD      the build number (default 1)
 #   BANNERAMA_UNIVERSAL  set to 1 to build for both Apple silicon and Intel Macs
 #   BANNERAMA_UPDATES    set to 1 to turn the updater on: the app then checks the appcast (the
 #                        list of releases) for a newer version. Off by default, so a build
 #                        made here is never offered the released app in its place.
+#   BANNERAMA_APPSTORE   set to 1 to build for the Mac App Store: without Sparkle, the updater,
+#                        because the store updates the app, and signed with the app sandbox
+#                        (Tools/AppStore.entitlements), which the store requires. The signature
+#                        is an ad hoc one, good for trying the app on this Mac only, unless
+#                        BANNERAMA_SIGN_IDENTITY names a certificate to sign with.
+# For a build to send to the store, with BANNERAMA_APPSTORE=1, set all three:
+#   BANNERAMA_SIGN_IDENTITY       the certificate that signs the app: "Apple Distribution"
+#   BANNERAMA_PROFILE             the provisioning profile, the file from Apple that ties the
+#                                 app to the developer account. It goes inside the app.
+#   BANNERAMA_INSTALLER_IDENTITY  the certificate that signs the installer package:
+#                                 "3rd Party Mac Developer Installer". The package, which is
+#                                 what the store takes, is then .build/Bannerama.pkg.
 set -e
 cd "$(dirname "$0")/.."
-version="${BANNERAMA_VERSION:-0.1}"
+version="${BANNERAMA_VERSION:-1.0}"
 build="${BANNERAMA_BUILD:-1}"
 if [ "${BANNERAMA_UNIVERSAL:-}" = 1 ]; then
     set -- -c release --arch arm64 --arch x86_64
 else
     set -- -c release
+fi
+appstore="${BANNERAMA_APPSTORE:-}"
+if [ "$appstore" = 1 ]; then
+    export BANNERAMA_APPSTORE                        # Package.swift reads it and leaves Sparkle out
+    if [ "${BANNERAMA_UPDATES:-}" = 1 ]; then
+        echo "BANNERAMA_UPDATES and BANNERAMA_APPSTORE cannot both be set: the App Store build has no updater" >&2
+        exit 1
+    fi
+else
+    unset BANNERAMA_APPSTORE
 fi
 swift build "$@"
 bin="$(swift build "$@" --show-bin-path)"
@@ -26,10 +48,15 @@ app=.build/Bannerama.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin/Bannerama" "$app/Contents/MacOS/Bannerama"
-cp Fonts/apple.json "$app/Contents/Resources/apple.json"
+cp Fonts/homage.json "$app/Contents/Resources/homage.json"
+# the privacy manifest, the same file the iPhone app carries
+cp iOS/PrivacyInfo.xcprivacy "$app/Contents/Resources/PrivacyInfo.xcprivacy"
 # Sparkle, the updater. SwiftPM builds it next to the binary; the app looks in Contents/Frameworks.
-mkdir -p "$app/Contents/Frameworks"
-ditto "$bin/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
+# An App Store build has none.
+if [ "$appstore" != 1 ]; then
+    mkdir -p "$app/Contents/Frameworks"
+    ditto "$bin/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
+fi
 updates=""
 if [ "${BANNERAMA_UPDATES:-}" = 1 ]; then
     # SUPublicEDKey is the public half of the key Tools/release.sh signs each DMG with; Sparkle
@@ -75,8 +102,39 @@ cat > "$app/Contents/Info.plist" <<PLIST
         </dict>
     </dict></array>
     <key>NSBluetoothAlwaysUsageDescription</key><string>Bannerama uses Bluetooth to find your receipt printer and print banners on it.</string>
+    <key>ITSAppUsesNonExemptEncryption</key><false/>
 $updates
 </dict>
 </plist>
 PLIST
-echo "built $app"
+if [ "$appstore" = 1 ]; then
+    entitlements=Tools/AppStore.entitlements
+    if [ -n "${BANNERAMA_PROFILE:-}" ]; then
+        # The store wants the profile inside the app, and the app's signature to name the same
+        # app and team as the profile does.
+        cp "$BANNERAMA_PROFILE" "$app/Contents/embedded.provisionprofile"
+        security cms -D -i "$BANNERAMA_PROFILE" > .build/profile.plist
+        team="$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' .build/profile.plist)"
+        entitlements=.build/AppStore.entitlements
+        cp Tools/AppStore.entitlements "$entitlements"
+        /usr/libexec/PlistBuddy -c "Add :com.apple.application-identifier string $team.ee.wells.bannerama" \
+            -c "Add :com.apple.developer.team-identifier string $team" "$entitlements"
+    fi
+    # A file downloaded in a browser, as the profile is, carries the quarantine mark, and cp
+    # copies the mark along. The store turns away a package with it inside, so clear it.
+    xattr -cr "$app"
+    codesign --force --options runtime --entitlements "$entitlements" \
+        --sign "${BANNERAMA_SIGN_IDENTITY:--}" "$app"
+    echo "built $app for the Mac App Store"
+    if [ -n "${BANNERAMA_INSTALLER_IDENTITY:-}" ]; then
+        if [ -z "${BANNERAMA_PROFILE:-}" ] || [ -z "${BANNERAMA_SIGN_IDENTITY:-}" ]; then
+            echo "the installer package also needs BANNERAMA_PROFILE and BANNERAMA_SIGN_IDENTITY" >&2
+            exit 1
+        fi
+        rm -f .build/Bannerama.pkg
+        productbuild --component "$app" /Applications --sign "$BANNERAMA_INSTALLER_IDENTITY" .build/Bannerama.pkg
+        echo "built .build/Bannerama.pkg, the package to send to the store"
+    fi
+else
+    echo "built $app"
+fi
