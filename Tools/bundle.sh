@@ -5,7 +5,7 @@
 # Run from the package folder:  Tools/bundle.sh   then   open .build/Bannerama.app
 #
 # Optional settings, which Tools/release.sh fills in:
-#   BANNERAMA_VERSION    the version people see (default 0.1)
+#   BANNERAMA_VERSION    the version people see (default 1.0)
 #   BANNERAMA_BUILD      the build number (default 1)
 #   BANNERAMA_UNIVERSAL  set to 1 to build for both Apple silicon and Intel Macs
 #   BANNERAMA_UPDATES    set to 1 to turn the updater on: the app then checks the appcast (the
@@ -25,7 +25,7 @@
 #                                 what the store takes, is then .build/Bannerama.pkg.
 set -e
 cd "$(dirname "$0")/.."
-version="${BANNERAMA_VERSION:-0.1}"
+version="${BANNERAMA_VERSION:-1.0}"
 build="${BANNERAMA_BUILD:-1}"
 if [ "${BANNERAMA_UNIVERSAL:-}" = 1 ]; then
     set -- -c release --arch arm64 --arch x86_64
