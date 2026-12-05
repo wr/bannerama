@@ -52,6 +52,19 @@ That app is signed with the app sandbox, which the store requires: the system sh
 everything not asked for in `Tools/AppStore.entitlements`. The signature is only good for
 trying the app on this Mac. To sign with a certificate, name it in `BANNERAMA_SIGN_IDENTITY`.
 
+To make the package the store takes, give it the two store certificates from the login keychain
+and the provisioning profile, the file from Apple that ties the app to the developer account
+(a "Mac App Store Connect" profile for `ee.wells.bannerama`, downloaded from Apple's developer
+site):
+
+```bash
+BANNERAMA_APPSTORE=1 BANNERAMA_SIGN_IDENTITY="Apple Distribution" BANNERAMA_PROFILE=path/to/profile.provisionprofile BANNERAMA_INSTALLER_IDENTITY="3rd Party Mac Developer Installer" Tools/bundle.sh
+```
+
+That puts the profile inside the app, signs it, and wraps it in `.build/Bannerama.pkg`, signed
+too. Add `BANNERAMA_VERSION` and `BANNERAMA_BUILD` for the version and build number, and
+`BANNERAMA_UNIVERSAL=1` to build for Intel Macs as well.
+
 **iPhone and iPad.** Needs iOS 26, Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 Make the Xcode project, open it, and run the Bannerama scheme.
 
