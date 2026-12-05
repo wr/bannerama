@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds Bannerama.app in .build, with the icon from Icon/Bannerama.icon (an Icon Composer file)
-# and the bitmap fonts from Fonts/apple.json inside it. The app is not signed: Tools/release.sh
+# and the bitmap fonts from Fonts/homage.json inside it. The app is not signed: Tools/release.sh
 # does that. `swift run Bannerama` still works, but only an app bundle can carry the icon.
 # Run from the package folder:  Tools/bundle.sh   then   open .build/Bannerama.app
 #
@@ -26,7 +26,7 @@ app=.build/Bannerama.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin/Bannerama" "$app/Contents/MacOS/Bannerama"
-cp Fonts/apple.json "$app/Contents/Resources/apple.json"
+cp Fonts/homage.json "$app/Contents/Resources/homage.json"
 # Sparkle, the updater. SwiftPM builds it next to the binary; the app looks in Contents/Frameworks.
 mkdir -p "$app/Contents/Frameworks"
 ditto "$bin/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"

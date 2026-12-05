@@ -3,7 +3,7 @@
 // app) with the banner itself tucked inside as a small piece of JSON that a person can read:
 //
 //     { "format": "bannerama", "version": 1,
-//       "banner": { "text": "Happy Birthday", "font": "BIT:Chicago", "fill": "Rainbow",
+//       "banner": { "text": "Happy Birthday", "font": "BIT:Windy", "fill": "Rainbow",
 //                   "trim": "Ribbon", "left": "Cake", "right": null, "mono": false } }
 //
 // The JSON rides in a chunk of the PNG called `baNr`, which picture programs skip. The app reads
@@ -187,6 +187,9 @@ extension Banner: Codable {
     /// the usual font, or to no picture.
     func fitted() -> Banner {
         var b = self
+        b.font = BitFonts.current(font: b.font)          // names from before the fonts were redrawn
+        b.left = b.left.map(BitFonts.current(picture:))
+        b.right = b.right.map(BitFonts.current(picture:))
         if !Banner.fonts.contains(where: { $0.ps == b.font }) { b.font = Banner().font }
         if let p = b.left, !Art.pictureNames.contains(p) { b.left = nil }
         if let p = b.right, !Art.pictureNames.contains(p) { b.right = nil }
