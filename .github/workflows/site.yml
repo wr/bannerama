@@ -1,12 +1,13 @@
 # Publishes the web page in site/ to the gh-pages branch, which GitHub Pages serves at
-# https://bannerama.wells.ee/. The branch also holds appcast.xml, the list of releases
-# the Mac app reads; Tools/release.sh writes that file, and this leaves it alone.
+# https://bannerama.wells.ee/. Tools/build_site.py builds it first, filling in the pages made
+# from Markdown files such as PRIVACY.md. The branch also holds appcast.xml, the list of
+# releases the Mac app reads; Tools/release.sh writes that file, and this leaves it alone.
 name: Publish site
 
 on:
   push:
     branches: [main]
-    paths: ['site/**', '.github/workflows/site.yml']
+    paths: ['site/**', 'PRIVACY.md', 'Tools/build_site.py', 'Tools/md_to_release_notes.py', '.github/workflows/site.yml']
   workflow_dispatch:
 
 permissions:
@@ -25,8 +26,10 @@ jobs:
         with:
           ref: gh-pages
           path: pages
+      - name: Build the site
+        run: python3 Tools/build_site.py
       - name: Copy the site over everything but the appcast
-        run: rsync -a --delete --exclude .git --exclude appcast.xml site/ pages/
+        run: rsync -a --delete --exclude .git --exclude appcast.xml .build/site/ pages/
       - name: Push it
         working-directory: pages
         run: |
