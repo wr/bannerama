@@ -53,6 +53,8 @@ def render_inline(text: str) -> str:
     # Links first, before the emphasis passes — a URL's `_`/`*` shouldn't be
     # mangled into <em>. `&` in hrefs stays escaped (valid in HTML attrs).
     text = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", r'<a href="\2">\1</a>', text)
+    # A bare address in angle brackets, <https://…>, which html.escape has turned into &lt;…&gt;.
+    text = re.sub(r"&lt;(https?://\S+?)&gt;", r'<a href="\1">\1</a>', text)
     text = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", text)
     text = re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
     text = re.sub(r"(?<!\*)\*(?!\*)([^*]+?)\*(?!\*)", r"<em>\1</em>", text)

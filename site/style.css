@@ -63,8 +63,18 @@ main > .window:first-child { margin-top: calc(var(--gap) * -.9); }
 
 .needs, .small { color: var(--soft); font-size: 14px; }
 
-.sheet a:not(.button) { color: inherit; text-underline-offset: 2px; }
-.sheet a:not(.button):hover { color: var(--blue); }
+.sheet a:not(.button), .slip a:not(.button) { color: inherit; text-underline-offset: 2px; }
+.sheet a:not(.button):hover, .slip a:not(.button):hover { color: var(--blue); }
+
+/* A page of words, such as the privacy policy, on one long sheet, with the name at its head
+   leading back to the front page. */
+.doc { width: min(720px, 100% - 32px); }
+.doc .home { display: block; width: min(100%, 240px); margin-left: -1.5%; }
+.doc .name { image-rendering: pixelated; }
+.doc h1 { font-size: 28px; line-height: 1.2; margin-top: 1.4em; }
+.doc h2 { font-size: 19px; line-height: 1.3; margin-top: 1.8em; }
+.doc ul { padding-left: 1.2em; }
+.doc li + li { margin-top: .5em; }
 
 a:focus-visible { outline: 3px solid #fff; outline-offset: 3px; box-shadow: 0 0 0 6px var(--ink); }
 
@@ -182,6 +192,9 @@ a:focus-visible { outline: 3px solid #fff; outline-offset: 3px; box-shadow: 0 0 
 .slip h1 { line-height: 0; }
 .slip .name { width: min(100%, 300px); margin-left: -2%; image-rendering: pixelated; }
 .slip > * { margin: 0; }
+/* a slip too narrow for the whole button says only App Store */
+.slip { container-type: inline-size; }
+@container (width < 210px) { .slip .wide { display: none; } }
 .slip > * + * { margin-top: 1em; }
 
 /* A tall screen: the picture turned a quarter turn, the printer at the foot and the slip beside. */

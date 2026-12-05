@@ -122,8 +122,16 @@ never check for updates.
 ## The web page
 
 The page at [bannerama.wells.ee](https://bannerama.wells.ee/) is in `site/`. Its banners are
-pictures exported from the app. A change to `site/` on `main` is published by itself, by
-`.github/workflows/site.yml`.
+pictures exported from the app. Some pages take their words from a Markdown file in the repo:
+the privacy page at `/privacy/` is `PRIVACY.md`. `Tools/build_site.py` fills those in and
+builds the whole site into `.build/site`. To look at it:
+
+```bash
+python3 Tools/build_site.py && python3 -m http.server -d .build/site
+```
+
+Then open http://localhost:8000. A change to `site/` or `PRIVACY.md` on `main` is built and
+published by itself, by `.github/workflows/site.yml`.
 
 ## Fonts
 
