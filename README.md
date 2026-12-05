@@ -3,6 +3,8 @@
 A banner maker for the Mac, iPhone and iPad, in the spirit of the banner programs of the 1980s. Type one line
 straight onto the paper, put a picture at each end, and print it as a long strip.
 
+See it at [bannerama.wells.ee](https://bannerama.wells.ee/).
+
 ## Download
 
 **[Download Bannerama for Mac](https://github.com/wr/bannerama/releases/latest/download/Bannerama.dmg)**
@@ -116,6 +118,12 @@ To try the script without sending anything to Apple or publishing anything, add
 
 Only a release build has the updater turned on. `swift run` and a plain `Tools/bundle.sh` build
 never check for updates.
+
+## The web page
+
+The page at [bannerama.wells.ee](https://bannerama.wells.ee/) is in `site/`. Its banners are
+pictures exported from the app. A change to `site/` on `main` is published by itself, by
+`.github/workflows/site.yml`.
 
 ## Fonts
 

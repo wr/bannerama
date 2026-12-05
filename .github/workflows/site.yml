@@ -1,0 +1,37 @@
+# Publishes the web page in site/ to the gh-pages branch, which GitHub Pages serves at
+# https://bannerama.wells.ee/. The branch also holds appcast.xml, the list of releases
+# the Mac app reads; Tools/release.sh writes that file, and this leaves it alone.
+name: Publish site
+
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', '.github/workflows/site.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: pages
+      - name: Copy the site over everything but the appcast
+        run: rsync -a --delete --exclude .git --exclude appcast.xml site/ pages/
+      - name: Push it
+        working-directory: pages
+        run: |
+          git add -A
+          if git diff --cached --quiet; then echo "Nothing changed."; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --quiet -m "Publish site from ${GITHUB_SHA::7}"
+          git push origin gh-pages
