@@ -27,6 +27,8 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin/Bannerama" "$app/Contents/MacOS/Bannerama"
 cp Fonts/homage.json "$app/Contents/Resources/homage.json"
+# the privacy manifest, the same file the iPhone app carries
+cp iOS/PrivacyInfo.xcprivacy "$app/Contents/Resources/PrivacyInfo.xcprivacy"
 # Sparkle, the updater. SwiftPM builds it next to the binary; the app looks in Contents/Frameworks.
 mkdir -p "$app/Contents/Frameworks"
 ditto "$bin/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
