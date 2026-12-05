@@ -120,6 +120,9 @@ if [ "$appstore" = 1 ]; then
         /usr/libexec/PlistBuddy -c "Add :com.apple.application-identifier string $team.ee.wells.bannerama" \
             -c "Add :com.apple.developer.team-identifier string $team" "$entitlements"
     fi
+    # A file downloaded in a browser, as the profile is, carries the quarantine mark, and cp
+    # copies the mark along. The store turns away a package with it inside, so clear it.
+    xattr -cr "$app"
     codesign --force --options runtime --entitlements "$entitlements" \
         --sign "${BANNERAMA_SIGN_IDENTITY:--}" "$app"
     echo "built $app for the Mac App Store"
