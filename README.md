@@ -97,11 +97,12 @@ never check for updates.
 
 ## Fonts
 
-The font menu leads with the classic Mac bitmap fonts: Chicago, Geneva, New York, Monaco,
-San Francisco, Athens, London, Los Angeles and Venice. The Cairo and Mobile picture fonts
-appear as pictures for the banner's ends. They are in `Fonts/apple.json`, decoded from the
-fonts that shipped with Apple's System 6.0.8 and Mac OS 8.1. Those fonts are Apple's, not
-part of this project's own work.
+The font menu leads with eleven bitmap fonts: Windy, Leman, Hudson, Riviera, Ransom, Attica,
+Thames, Sunset and Lagoon, with Leman and Hudson in two sizes. Two picture fonts, Nile and
+Bayou, appear as pictures for the banner's ends. Each is an homage to one of the fonts that
+shipped with the Macintosh in 1984, drawn by hand a pixel at a time. No font data was copied
+from Apple's. They are in `Fonts/homage.json`, copied from the project they are drawn in by
+`Tools/update_fonts.py`.
 
 The rest of the menu uses fonts that come with macOS.
 
@@ -109,6 +110,8 @@ The rest of the menu uses fonts that come with macOS.
 
 Copyright © 2026 Wells Riley.
 
-Bannerama's code and its own pictures are licensed under [GPL-3.0-or-later](./LICENSE).
+Bannerama's code and its own pictures are licensed under [GPL-3.0-or-later](./LICENSE), with an
+[additional permission](./LICENSE-APP-STORE.md) that allows copies to be distributed through
+Apple's App Store. Contributions are taken on the same terms.
 
-The fonts in [`Fonts/apple.json`](./Fonts/apple.json) belong to Apple and are not covered by that license. Apple keeps all rights to them, and no license to them is granted here.
+The bitmap fonts in [`Fonts/homage.json`](./Fonts/homage.json) are dedicated to the public domain under CC0 1.0. Their [own notice](./Fonts/HOMAGE-FONTS-LICENSE.md) says how they were made.

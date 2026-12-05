@@ -151,7 +151,7 @@ extension Banner {
 
     /// Two lines in every split, in a bitmap font, a bold font and a thin one, to check they read.
     static func twoLineSamples(mono: Bool) -> [(String, Layout)] {
-        ["BIT:Chicago", "Rockwell-Bold", "Didot-Bold"].filter { f in fonts.contains { $0.ps == f } }.flatMap { font in
+        ["BIT:Windy", "Rockwell-Bold", "Didot-Bold"].filter { f in fonts.contains { $0.ps == f } }.flatMap { font in
             LineSplit.allCases.map { split in
                 (split.name, Layout(Banner(text: "Happy Birthday", font: font, fill: split == .equal ? .tile("Hearts") : .rainbow,
                                            trim: split == .smallOverLarge ? .none : .ribbon, left: "Cake", right: nil, mono: mono,

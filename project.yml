@@ -16,7 +16,7 @@ targets:
           - App.swift
           - Updater.swift      # Sparkle, the Mac app's updater
       - path: iOS
-      - path: Fonts/apple.json
+      - path: Fonts/homage.json
         buildPhase: resources
       # the app icon, an Icon Composer file; the Mac app gets the same one from Tools/bundle.sh
       - path: Icon/Bannerama.icon

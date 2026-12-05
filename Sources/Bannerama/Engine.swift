@@ -60,7 +60,7 @@ enum Trim: String, CaseIterable, Hashable {
 
 struct Banner: Equatable {
     var text = "Happy Birthday"
-    var font = BitFonts.all.isEmpty ? "Georgia-Bold" : "BIT:Chicago"
+    var font = BitFonts.all.isEmpty ? "Georgia-Bold" : "BIT:Windy"
     var fill: Fill = .rainbow
     var trim: Trim = .ribbon
     var left: String? = "Cake"
@@ -96,7 +96,7 @@ struct Banner: Equatable {
                  ("Trattatello", "Trattatello"), ("Papyrus", "Papyrus")]),
     ]
     static let scripts: Set<String> = ["SignPainter-HouseScript"]
-    /// The classic Mac bitmap fonts first when they are on this Mac; they replace the look-alikes.
+    /// The bitmap fonts first when the app has them; they replace the look-alikes.
     static let fontGroups: [(name: String, fonts: [(name: String, ps: String)])] = BitFonts.all.isEmpty
         ? systemFontGroups
         : [(name: "Classic Mac", fonts: BitFonts.all.map { (name: $0.name, ps: BitFonts.prefix + $0.name) })]
@@ -115,17 +115,17 @@ struct Banner: Equatable {
         Banner(text: "Yard Sale Today", font: "AmericanTypewriter-Bold", fill: .solid(.black), trim: .none, left: "Sun", right: nil),
         Banner(text: "Congratulations", font: "Didot-Bold", fill: .tile("Stars"), trim: .ribbon, left: "Balloons", right: "Present"),
         Banner(text: "Be Mine", font: "MarkerFelt-Wide", fill: .tile("Hearts"), trim: .none, left: "Heart", right: "Heart"),
-        Banner(text: "Welcome to Macintosh", font: "BIT:Chicago", fill: .solid(.black), trim: .none, left: "Computer", right: nil),
-        Banner(text: "Happy New Year", font: "BIT:San Francisco", fill: .rainbow, trim: .dots, left: "Firework", right: "Firework"),
-        Banner(text: "Happy Halloween", font: "BIT:London", fill: .solid(.orange), trim: .zigzag, left: "Pumpkin", right: "Ghost"),
-        Banner(text: "Merry Christmas", font: "BIT:Venice", fill: .tile("Trees"), trim: .stripes, left: "Tree", right: "Snowman"),
+        Banner(text: "Welcome to Macintosh", font: "BIT:Windy", fill: .solid(.black), trim: .none, left: "Computer", right: nil),
+        Banner(text: "Happy New Year", font: "BIT:Ransom", fill: .rainbow, trim: .dots, left: "Firework", right: "Firework"),
+        Banner(text: "Happy Halloween", font: "BIT:Thames", fill: .solid(.orange), trim: .zigzag, left: "Pumpkin", right: "Ghost"),
+        Banner(text: "Merry Christmas", font: "BIT:Lagoon", fill: .tile("Trees"), trim: .stripes, left: "Tree", right: "Snowman"),
         Banner(text: "Bake Sale", font: "SignPainter-HouseScript", fill: .solid(.magenta), trim: .stripes, left: "Cake", right: "Coffee Cup"),
         Banner(text: "Lost Cat", font: "Arial-Black", fill: .solid(.black), trim: .checks, left: "Cat", right: nil),
-        Banner(text: "Science Fair", font: "BIT:Geneva 12", fill: .solid(.cyan), trim: .bars, left: "Rocket", right: "Lightning"),
+        Banner(text: "Science Fair", font: "BIT:Leman 12", fill: .solid(.cyan), trim: .bars, left: "Rocket", right: "Lightning"),
         Banner(text: "Garage Band Tonight", font: "Phosphate-Solid", fill: .tile("Stripes"), trim: .none, left: "Music Notes", right: "Music Notes"),
         Banner(text: "It's a Girl!", font: "ArialRoundedMTBold", fill: .tile("Dots"), trim: .dots, left: "Balloons", right: "Heart"),
-        Banner(text: "Bon Voyage", font: "BIT:New York", fill: .solid(.violet), trim: .lines, left: "Rocket", right: "Sun"),
-        Banner(text: "Happy Birthday", font: "BIT:Chicago", fill: .rainbow, trim: .ribbon, left: "Balloons", right: "Cake",
+        Banner(text: "Bon Voyage", font: "BIT:Hudson", fill: .solid(.violet), trim: .lines, left: "Rocket", right: "Sun"),
+        Banner(text: "Happy Birthday", font: "BIT:Windy", fill: .rainbow, trim: .ribbon, left: "Balloons", right: "Cake",
                text2: "Grandma", split: .smallOverLarge),
         Banner(text: "Congratulations", font: "Rockwell-Bold", fill: .solid(.violet), trim: .dots, left: "Star", right: "Star",
                text2: "Class of 2027"),
