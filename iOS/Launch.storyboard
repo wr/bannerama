@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The screen shown while the app opens: the desk's checks, drawn from the top left corner as the
+     app draws them, with a piece of banner paper in the middle. The pictures are in Assets.xcassets. -->
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="23504" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" launchScreen="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES" initialViewController="01J-lp-oVM">
+    <dependencies>
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="23504"/>
+        <capability name="Named colors" minToolsVersion="9.0"/>
+        <capability name="Safe area layout guides" minToolsVersion="9.0"/>
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/>
+    </dependencies>
+    <scenes>
+        <scene sceneID="EHf-IW-A2E">
+            <objects>
+                <viewController id="01J-lp-oVM" sceneMemberID="viewController">
+                    <view key="view" contentMode="scaleToFill" id="Ze5-6b-2t3">
+                        <rect key="frame" x="0.0" y="0.0" width="393" height="852"/>
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                        <subviews>
+                            <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleToFill" image="LaunchDesk" translatesAutoresizingMaskIntoConstraints="NO" id="dSk-00-img">
+                                <rect key="frame" x="0.0" y="0.0" width="393" height="852"/>
+                            </imageView>
+                            <imageView userInteractionEnabled="NO" contentMode="center" image="LaunchPaper" translatesAutoresizingMaskIntoConstraints="NO" id="pPr-00-img">
+                                <rect key="frame" x="130.5" y="339" width="132" height="174"/>
+                            </imageView>
+                        </subviews>
+                        <viewLayoutGuide key="safeArea" id="6Tk-OE-BBY"/>
+                        <color key="backgroundColor" name="LaunchDesk"/>
+                        <constraints>
+                            <constraint firstItem="dSk-00-img" firstAttribute="top" secondItem="Ze5-6b-2t3" secondAttribute="top" id="c01-aa-001"/>
+                            <constraint firstItem="dSk-00-img" firstAttribute="leading" secondItem="Ze5-6b-2t3" secondAttribute="leading" id="c02-aa-002"/>
+                            <constraint firstItem="dSk-00-img" firstAttribute="trailing" secondItem="Ze5-6b-2t3" secondAttribute="trailing" id="c03-aa-003"/>
+                            <constraint firstItem="dSk-00-img" firstAttribute="bottom" secondItem="Ze5-6b-2t3" secondAttribute="bottom" id="c04-aa-004"/>
+                            <constraint firstItem="pPr-00-img" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="c05-aa-005"/>
+                            <constraint firstItem="pPr-00-img" firstAttribute="centerY" secondItem="Ze5-6b-2t3" secondAttribute="centerY" id="c06-aa-006"/>
+                        </constraints>
+                    </view>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="iYj-Kq-Ea1" sceneMemberID="firstResponder"/>
+            </objects>
+        </scene>
+    </scenes>
+    <resources>
+        <image name="LaunchDesk" width="4" height="4"/>
+        <image name="LaunchPaper" width="132" height="174"/>
+        <namedColor name="LaunchDesk">
+            <color red="0.48" green="0.48" blue="0.48" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+        </namedColor>
+    </resources>
+</document>
