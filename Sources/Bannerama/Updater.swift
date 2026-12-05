@@ -1,11 +1,26 @@
 // The Mac app's updater: Sparkle, which reads the list of releases (the appcast) that
-// Tools/release.sh publishes and offers to install a newer one. Not part of the iPhone and iPad app.
+// Tools/release.sh publishes and offers to install a newer one. Not part of the iPhone and iPad app,
+// nor of a Mac App Store build (the APPSTORE flag), where the store updates the app.
 import SwiftUI
+
+#if APPSTORE
+/// The App Store updates the app, so there is nothing to start and no menu item.
+@MainActor
+enum Updater {
+    static func start() {}
+}
+
+struct CheckForUpdatesCommand: View {
+    var body: some View { EmptyView() }
+}
+#else
 import Sparkle
 
 @MainActor
 final class Updater: ObservableObject {
     static let shared = Updater()
+    /// Starts the scheduled update checks.
+    static func start() { _ = shared }
 
     @Published private(set) var canCheck = false
     private let controller: SPUStandardUpdaterController?
@@ -39,3 +54,4 @@ struct CheckForUpdatesCommand: View {
         }
     }
 }
+#endif

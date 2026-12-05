@@ -11,6 +11,11 @@
 #   BANNERAMA_UPDATES    set to 1 to turn the updater on: the app then checks the appcast (the
 #                        list of releases) for a newer version. Off by default, so a build
 #                        made here is never offered the released app in its place.
+#   BANNERAMA_APPSTORE   set to 1 to build for the Mac App Store: without Sparkle, the updater,
+#                        because the store updates the app, and signed with the app sandbox
+#                        (Tools/AppStore.entitlements), which the store requires. The signature
+#                        is an ad hoc one, good for trying the app on this Mac only, unless
+#                        BANNERAMA_SIGN_IDENTITY names a certificate to sign with.
 set -e
 cd "$(dirname "$0")/.."
 version="${BANNERAMA_VERSION:-0.1}"
@@ -19,6 +24,16 @@ if [ "${BANNERAMA_UNIVERSAL:-}" = 1 ]; then
     set -- -c release --arch arm64 --arch x86_64
 else
     set -- -c release
+fi
+appstore="${BANNERAMA_APPSTORE:-}"
+if [ "$appstore" = 1 ]; then
+    export BANNERAMA_APPSTORE                        # Package.swift reads it and leaves Sparkle out
+    if [ "${BANNERAMA_UPDATES:-}" = 1 ]; then
+        echo "BANNERAMA_UPDATES and BANNERAMA_APPSTORE cannot both be set: the App Store build has no updater" >&2
+        exit 1
+    fi
+else
+    unset BANNERAMA_APPSTORE
 fi
 swift build "$@"
 bin="$(swift build "$@" --show-bin-path)"
@@ -30,8 +45,11 @@ cp Fonts/homage.json "$app/Contents/Resources/homage.json"
 # the privacy manifest, the same file the iPhone app carries
 cp iOS/PrivacyInfo.xcprivacy "$app/Contents/Resources/PrivacyInfo.xcprivacy"
 # Sparkle, the updater. SwiftPM builds it next to the binary; the app looks in Contents/Frameworks.
-mkdir -p "$app/Contents/Frameworks"
-ditto "$bin/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
+# An App Store build has none.
+if [ "$appstore" != 1 ]; then
+    mkdir -p "$app/Contents/Frameworks"
+    ditto "$bin/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
+fi
 updates=""
 if [ "${BANNERAMA_UPDATES:-}" = 1 ]; then
     # SUPublicEDKey is the public half of the key Tools/release.sh signs each DMG with; Sparkle
@@ -82,4 +100,10 @@ $updates
 </dict>
 </plist>
 PLIST
-echo "built $app"
+if [ "$appstore" = 1 ]; then
+    codesign --force --options runtime --entitlements Tools/AppStore.entitlements \
+        --sign "${BANNERAMA_SIGN_IDENTITY:--}" "$app"
+    echo "built $app for the Mac App Store"
+else
+    echo "built $app"
+fi
