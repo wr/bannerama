@@ -3,7 +3,8 @@
 
 A page in site/ may hold a line like <!-- markdown: PRIVACY.md -->. That file, named from the
 top of the repo, is turned into HTML in the line's place, so the page shows the same words as
-the file and they are written only once. Everything else is copied as it is.
+the file and they are written only once. Everything else is copied as it is, and the repo's
+social preview picture is put in as img/card.png.
 
 With from "…", as in <!-- markdown: CHANGELOG.md from "## v" -->, the file is used from its
 first line that starts with those characters, which leaves out a note at the top meant for
@@ -36,6 +37,8 @@ def fill(m: re.Match) -> str:
 
 shutil.rmtree(OUT, ignore_errors=True)
 shutil.copytree(ROOT / "site", OUT)
+# The picture link previews show is the repo's own social preview, kept in one place.
+shutil.copy(ROOT / ".github" / "social-preview.png", OUT / "img" / "card.png")
 
 for page in sorted(OUT.rglob("*.html")):
     text = page.read_text(encoding="utf-8")

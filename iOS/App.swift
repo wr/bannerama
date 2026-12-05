@@ -27,6 +27,7 @@ struct BanneramaApp: App {
         WindowGroup {
             NavigationStack { ContentView() }
         }
+        .commands { CommandGroup(replacing: .help) { HelpCommand() } }     // the iPad's menu bar
     }
 }
 
