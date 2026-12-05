@@ -63,7 +63,8 @@ BANNERAMA_APPSTORE=1 BANNERAMA_SIGN_IDENTITY="Apple Distribution" BANNERAMA_PROF
 
 That puts the profile inside the app, signs it, and wraps it in `.build/Bannerama.pkg`, signed
 too. Add `BANNERAMA_VERSION` and `BANNERAMA_BUILD` for the version and build number, and
-`BANNERAMA_UNIVERSAL=1` to build for Intel Macs as well.
+`BANNERAMA_UNIVERSAL=1` to build for Intel Macs as well. The store takes each build number only
+once, so after an upload it turned away, send the next one with a higher `BANNERAMA_BUILD`.
 
 **iPhone and iPad.** Needs iOS 26, Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 Make the Xcode project, open it, and run the Bannerama scheme.
