@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Only what Xcode cannot make from project.yml's INFOPLIST_KEY settings: the banner file type.
+<!-- Only what Xcode cannot make from project.yml's INFOPLIST_KEY settings: the banner file type
+     and the export compliance answer.
      The Mac app declares the same type in Tools/bundle.sh. -->
 <plist version="1.0">
 <dict>
@@ -21,5 +22,7 @@
         </dict>
     </dict></array>
     <key>LSSupportsOpeningDocumentsInPlace</key><true/>
+    <!-- Export compliance: the app has no encryption of its own, so Apple need not ask at each upload. -->
+    <key>ITSAppUsesNonExemptEncryption</key><false/>
 </dict>
 </plist>

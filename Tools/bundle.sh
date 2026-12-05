@@ -77,6 +77,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
         </dict>
     </dict></array>
     <key>NSBluetoothAlwaysUsageDescription</key><string>Bannerama uses Bluetooth to find your receipt printer and print banners on it.</string>
+    <key>ITSAppUsesNonExemptEncryption</key><false/>
 $updates
 </dict>
 </plist>
