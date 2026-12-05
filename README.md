@@ -42,6 +42,16 @@ Tools/bundle.sh
 The icon is `Icon/Bannerama.icon`, which opens in Apple's Icon Composer. The iPhone and iPad app
 uses the same one.
 
+For the Mac App Store, build it without Sparkle, the updater, because the store updates the app:
+
+```bash
+BANNERAMA_APPSTORE=1 Tools/bundle.sh
+```
+
+That app is signed with the app sandbox, which the store requires: the system shuts it out of
+everything not asked for in `Tools/AppStore.entitlements`. The signature is only good for
+trying the app on this Mac. To sign with a certificate, name it in `BANNERAMA_SIGN_IDENTITY`.
+
 **iPhone and iPad.** Needs iOS 26, Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 Make the Xcode project, open it, and run the Bannerama scheme.
 
