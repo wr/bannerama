@@ -2,11 +2,11 @@
 
 This notice covers `Fonts/homage.json` only: the thirteen bitmap fonts named in the tables
 below. It does not cover anything else in this repository. The fonts are drawn and built in a
-project of their own, homage-fonts, which holds the hand-drawn source of each one (a `.glyphs`
+project of their own, homage-fonts, which holds the source each one is drawn in (a `.glyphs`
 file) and the files named below; `Tools/update_fonts.py` copies them here.
 
 Each font is an homage to one of the bitmap fonts Apple shipped with the Macintosh in 1984.
-Every glyph was drawn by hand, a pixel at a time, as rows of text in a `.glyphs` file. No font
+Every glyph was drawn new, a pixel at a time, as rows of text in a `.glyphs` file. No font
 data was copied, converted or generated from Apple's files. The designs the letter fonts follow
 are Apple's, and this notice makes no claim over those designs.
 

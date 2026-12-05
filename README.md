@@ -3,8 +3,6 @@
 A banner maker for the Mac, iPhone and iPad, in the spirit of the banner programs of the 1980s. Type one line
 straight onto the paper, put a picture at each end, and print it as a long strip.
 
-It is an early proof of concept.
-
 ## Download
 
 **[Download Bannerama for Mac](https://github.com/wr/bannerama/releases/latest/download/Bannerama.dmg)**
@@ -124,7 +122,7 @@ never check for updates.
 The font menu leads with eleven bitmap fonts: Windy, Leman, Hudson, Riviera, Ransom, Attica,
 Thames, Sunset and Lagoon, with Leman and Hudson in two sizes. Two picture fonts, Nile and
 Bayou, appear as pictures for the banner's ends. Each is an homage to one of the fonts that
-shipped with the Macintosh in 1984, drawn by hand a pixel at a time. No font data was copied
+shipped with the Macintosh in 1984, drawn new a pixel at a time. No font data was copied
 from Apple's. They are in `Fonts/homage.json`, copied from the project they are drawn in by
 `Tools/update_fonts.py`.
 
