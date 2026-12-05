@@ -18,7 +18,10 @@
   const TAKES = 14;                // seconds a banner takes, however long it is
   const CLEAR = 2.5;               // inches the finished banner runs clear of the pins
 
-  paper.style.transform = 'translateX(100000px)';           // nothing is out yet
+  // Where the paper sits threaded through the printer, ready to print: a screen's worth of
+  // blank fanfold out past the head, then the banner's first inch, just as print() starts.
+  const threaded = () => paper.offsetWidth - title.offsetLeft - 1.42 * feedBox.offsetHeight / 9.5;
+  paper.style.transform = `translateX(${threaded()}px)`;
 
   const BANNERS = [
     ['welcome-home', 4928, 'A banner on continuous fanfold paper. It says Welcome Home in rainbow letters, with balloons at each end.'],
@@ -42,7 +45,6 @@
     const [name, wide, words] = pile.pop();
     paper.querySelector('canvas')?.remove();
     paper.classList.remove('inked');
-    paper.style.transform = 'translateX(100000px)';
     title.src = `img/${name}.png`;
     title.width = wide;
     title.alt = words;
@@ -60,6 +62,22 @@
         const t = Math.min(1, (now - start) / 700), gone = t * t;
         paper.style.transform = `translateX(${-far * gone}px)`;
         turn(far * gone / inch);
+        t < 1 ? requestAnimationFrame(frame) : done();
+      };
+      requestAnimationFrame(frame);
+    });
+  }
+
+  // fresh paper runs quickly out of the printer, up to where the next banner starts
+  function feedIn() {
+    const inch = feedBox.offsetHeight / 9.5, from = paper.offsetWidth, to = threaded();
+    return new Promise(done => {
+      let start;
+      const frame = now => {
+        start ??= now;
+        const t = Math.min(1, (now - start) / 900), x = from + (to - from) * (1 - (1 - t) ** 3);
+        paper.style.transform = `translateX(${x}px)`;
+        turn((from - x) / inch);
         t < 1 ? requestAnimationFrame(frame) : done();
       };
       requestAnimationFrame(frame);
@@ -213,6 +231,8 @@
       if (!first) await away();
       run++;
       await load();
+      if (first) paper.style.transform = `translateX(${threaded()}px)`;
+      else await feedIn();
       await print();
     } catch {
       paper.querySelector('canvas')?.remove();
