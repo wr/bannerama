@@ -16,6 +16,13 @@
 #                        (Tools/AppStore.entitlements), which the store requires. The signature
 #                        is an ad hoc one, good for trying the app on this Mac only, unless
 #                        BANNERAMA_SIGN_IDENTITY names a certificate to sign with.
+# For a build to send to the store, with BANNERAMA_APPSTORE=1, set all three:
+#   BANNERAMA_SIGN_IDENTITY       the certificate that signs the app: "Apple Distribution"
+#   BANNERAMA_PROFILE             the provisioning profile, the file from Apple that ties the
+#                                 app to the developer account. It goes inside the app.
+#   BANNERAMA_INSTALLER_IDENTITY  the certificate that signs the installer package:
+#                                 "3rd Party Mac Developer Installer". The package, which is
+#                                 what the store takes, is then .build/Bannerama.pkg.
 set -e
 cd "$(dirname "$0")/.."
 version="${BANNERAMA_VERSION:-0.1}"
@@ -101,9 +108,30 @@ $updates
 </plist>
 PLIST
 if [ "$appstore" = 1 ]; then
-    codesign --force --options runtime --entitlements Tools/AppStore.entitlements \
+    entitlements=Tools/AppStore.entitlements
+    if [ -n "${BANNERAMA_PROFILE:-}" ]; then
+        # The store wants the profile inside the app, and the app's signature to name the same
+        # app and team as the profile does.
+        cp "$BANNERAMA_PROFILE" "$app/Contents/embedded.provisionprofile"
+        security cms -D -i "$BANNERAMA_PROFILE" > .build/profile.plist
+        team="$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' .build/profile.plist)"
+        entitlements=.build/AppStore.entitlements
+        cp Tools/AppStore.entitlements "$entitlements"
+        /usr/libexec/PlistBuddy -c "Add :com.apple.application-identifier string $team.ee.wells.bannerama" \
+            -c "Add :com.apple.developer.team-identifier string $team" "$entitlements"
+    fi
+    codesign --force --options runtime --entitlements "$entitlements" \
         --sign "${BANNERAMA_SIGN_IDENTITY:--}" "$app"
     echo "built $app for the Mac App Store"
+    if [ -n "${BANNERAMA_INSTALLER_IDENTITY:-}" ]; then
+        if [ -z "${BANNERAMA_PROFILE:-}" ] || [ -z "${BANNERAMA_SIGN_IDENTITY:-}" ]; then
+            echo "the installer package also needs BANNERAMA_PROFILE and BANNERAMA_SIGN_IDENTITY" >&2
+            exit 1
+        fi
+        rm -f .build/Bannerama.pkg
+        productbuild --component "$app" /Applications --sign "$BANNERAMA_INSTALLER_IDENTITY" .build/Bannerama.pkg
+        echo "built .build/Bannerama.pkg, the package to send to the store"
+    fi
 else
     echo "built $app"
 fi
