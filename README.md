@@ -14,6 +14,9 @@ black and white. Its bitmap fonts are new homages to the Macintosh fonts of 1984
 
 To build it yourself, see [docs/building.md](docs/building.md).
 
+Questions? Ask in [Wells Workshop on Discord](https://discord.gg/gACNgfyB7k), where other people can help too. Found a bug
+or want a feature? Open an [issue](https://github.com/wr/bannerama/issues).
+
 ## License
 
 © 2026 Wells Riley. Code and pictures: [GPL-3.0-or-later](LICENSE), with an
