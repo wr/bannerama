@@ -131,7 +131,7 @@ a:hover { color: var(--blue); }
   border-radius: 16px; background: #191919da; color: white; font: 500 13px system-ui;
 }
 .window button.playing:not(:hover, :focus-visible) span { opacity: 0; }
-.about .printing { margin-top: 12px; max-width: 58ch; }
+.front .about .printing { margin-top: 12px; max-width: 58ch; text-wrap: balance; }
 .front .printing { text-wrap: pretty; }
 .printing a { white-space: nowrap; }
 .front footer {
