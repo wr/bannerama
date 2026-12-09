@@ -15,12 +15,20 @@
 <meta property="og:image:alt" content="Bannerama in rainbow letters on a strip of fanfold paper, over the words: A banner maker for Mac, iPhone and iPad, in the spirit of the banner programs of the 1980s.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body class="front">
 <main>
   <div class="about">
-    <h1><img src="img/name.png" width="3544" height="544" alt="Bannerama"></h1>
+    <h1><button class="wordmark" type="button" aria-haspopup="dialog" aria-controls="birthday" title="It is your birthday."><img src="img/name.png" width="3544" height="544" alt="Bannerama"></button></h1>
+    <dialog id="birthday" aria-label="It is your birthday.">
+      <form method="dialog">
+        <button type="submit" aria-label="Close birthday surprise">
+          <img width="500" height="258" alt="A banner reads “IT IS YOUR BIRTHDAY.” The caption says “It’s a statement of fact.”">
+          <span aria-hidden="true">×</span>
+        </button>
+      </form>
+    </dialog>
     <p class="lead">A free banner maker for Mac, iPhone and iPad.</p>
     <p class="printing">Type a message, add cute icons, and print banners long enough to stretch across the room.</p>
     <p class="downloads">
@@ -41,6 +49,23 @@
     const demo = document.querySelector('.window video');
     const control = demo.nextElementSibling;
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    const birthday = document.querySelector('#birthday');
+    const gif = birthday.querySelector('img');
+    let resumeDemo = false;
+    document.querySelector('.wordmark').addEventListener('click', () => {
+      resumeDemo = !demo.paused;
+      demo.pause();
+      gif.src = 'img/birthday.gif';
+      birthday.showModal();
+    });
+    birthday.addEventListener('click', event => {
+      if (event.target === birthday) birthday.close();
+    });
+    birthday.addEventListener('close', () => {
+      gif.removeAttribute('src');
+      if (resumeDemo && !motion.matches) play();
+    });
+
     function update() {
       control.firstElementChild.textContent = demo.ended ? 'Replay' : demo.paused ? 'Play demo' : 'Pause';
       control.classList.toggle('playing', !demo.paused);
@@ -60,7 +85,10 @@
         const observer = new IntersectionObserver(entries => {
           if (entries[0].intersectionRatio < 0.5) return;
           observer.disconnect();
-          if (!motion.matches && !demo.currentTime) play();
+          if (!motion.matches && !demo.currentTime) {
+            if (birthday.open) resumeDemo = true;
+            else play();
+          }
         }, { threshold: 0.5 });
         observer.observe(demo);
       }
