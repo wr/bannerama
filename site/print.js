@@ -14,13 +14,15 @@
     { text: 'Be Mine', image: 'mine' },
     { text: 'Welcome to Macintosh', image: 'mac' },
     { text: 'Happy Halloween', image: 'halloween' },
-    { text: 'OUT OF PAPER', image: 'paper' },
+    { text: "Wells's Room", image: 'room' },
     { text: 'Science Fair', image: 'science' },
     { text: 'Lost Cat', image: 'cat' },
+    { text: 'Bake Sale', image: 'bake-sale' },
     { text: 'Bon Voyage', image: 'voyage' },
+    { text: 'Happy Decemberween!', image: 'decemberween' },
     { text: 'Happy New Year', image: 'new-year' },
     { text: 'Merry Christmas', image: 'christmas' },
-    { text: 'Hello, world!', image: 'hello' },
+    { text: 'farts', image: 'farts' },
     { text: 'Go Team!', image: 'team' },
     { text: 'Happy Birthday', image: 'cake' }
   ];

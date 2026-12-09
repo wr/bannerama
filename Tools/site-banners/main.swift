@@ -16,13 +16,15 @@ let designs: [(String, Banner)] = [
     ("mine", preset("Be Mine")),
     ("mac", preset("Welcome to Macintosh")),
     ("halloween", preset("Happy Halloween")),
-    ("paper", Banner(text: "OUT OF PAPER", font: "BIT:Ransom", fill: .solid(.orange), trim: .none, left: "Lightning", right: "Lightning")),
+    ("room", Banner(text: "Wells's Room", font: "BIT:Windy", fill: .solid(.cyan), trim: .checks, left: "Computer", right: "Floppy Disk")),
     ("science", preset("Science Fair")),
     ("cat", preset("Lost Cat")),
+    ("bake-sale", preset("Bake Sale")),
     ("voyage", preset("Bon Voyage")),
+    ("decemberween", Banner(text: "Happy Decemberween!", font: "BIT:Thames", fill: .solid(.green), trim: .stripes, left: "Snowflake", right: "Ghost")),
     ("new-year", preset("Happy New Year")),
     ("christmas", preset("Merry Christmas")),
-    ("hello", Banner(text: "Hello, world!", font: "BIT:Riviera", fill: .solid(.green), trim: .none, left: "Computer", right: nil)),
+    ("farts", Banner(text: "farts", font: "Baskerville-Bold", fill: .solid(.violet), trim: .none, left: "Flower", right: "Flower")),
     ("team", preset("Go Team!")),
     ("cake", preset("Happy Birthday"))
 ]
