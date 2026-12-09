@@ -1,24 +1,23 @@
 # Privacy
 
-Last updated 5 December 2026.
+Last updated December 8, 2026.
 
-Bannerama collects nothing. It has no account, no ads and no tracking, and it sends nothing about you or your banners to its developer or to anyone else.
+Bannerama doesn’t collect personal information. There are no accounts, ads or trackers.
 
-## What stays on your device
+## Your banners and settings
 
-- **Your banners.** A banner is saved only where you choose to save it, and shared only when you share it.
-- **Your settings.** Things like the last font you picked are kept on your device.
+You choose where to save your banners and who to share them with. Bannerama keeps settings like your export format and receipt paper width on your device.
 
-## What the app talks to
+## Printing
 
-- **Your printer.** When you print, the banner goes to the printer you chose.
-- **Bluetooth.** If you print on a Bluetooth receipt printer, Bannerama uses Bluetooth to find that printer and send it the banner. It uses Bluetooth for nothing else.
-- **Updates, in the direct download only.** The Mac app downloaded from GitHub checks a file on GitHub to see whether a newer version is out. That request reaches GitHub like any web request does, and Bannerama adds nothing about you to it. The copies from the App Store do not do this; the App Store updates them.
+When you print, Bannerama sends your banner to the printer you choose. It uses Bluetooth only to find and print to nearby receipt printers.
 
-## Apple
+## Updates
 
-If you get Bannerama from the App Store, Apple handles the download and may share its own crash and usage figures with developers when you have agreed to that in your device's settings. That is covered by Apple's privacy policy, not this one.
+If you downloaded the Mac app directly, Bannerama checks GitHub for new versions. GitHub receives a web request for the list of releases. Your banners aren’t part of that request.
+
+If you got Bannerama from the App Store, the App Store handles updates. If you’ve opted in to sharing analytics with developers, Apple may share crash reports and usage data under [Apple’s privacy policy](https://www.apple.com/legal/privacy/).
 
 ## Questions
 
-Open an issue at <https://github.com/wr/bannerama/issues>.
+[Open an issue on GitHub](https://github.com/wr/bannerama/issues).

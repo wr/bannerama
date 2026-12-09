@@ -59,9 +59,9 @@ xcodegen
 open Bannerama.xcodeproj
 ```
 
-On an iPhone or iPad you choose the paper in the Print sheet, because the printer is only chosen
-in the system's print screen. When it prints, the banner is fitted to the paper that printer
-holds. Printing as one strip on continuous or roll paper has not been tried on a real printer yet.
+On iPhone and iPad, choose the paper in Bannerama’s Print sheet, then select a printer in the
+system print dialog. Bannerama fits the banner to the printer’s paper. For Bluetooth receipt
+printers, choose the printer directly in Bannerama’s Print sheet.
 
 ## Where the code is
 

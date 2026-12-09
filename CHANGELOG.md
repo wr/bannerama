@@ -8,14 +8,14 @@ app's updater shows.
 
 ## New
 - Save a banner and open it again later.
-- A second line of text.
-- Export a banner as a picture, or share it.
-- Print on receipt printers, Bluetooth ones included.
-- Watch It Print plays your banner coming out of a dot-matrix printer on screen, noise and all.
-- Eleven bitmap fonts made for Bannerama, and two picture fonts for the banner's ends.
+- Add a second line of text.
+- Save or share your banner as a picture.
+- Print on a receipt printer, including over Bluetooth.
+- Choose **Watch It Print** to watch your banner feed through an onscreen dot-matrix printer, noise and all.
+- Choose from 11 bitmap fonts made for Bannerama and two picture fonts.
 
 ## v0.1
 
 ## New
-- The first release: type a banner, put a picture at each end, and print it on fanfold paper, roll paper or cut sheets.
+- Type a message, put a picture at each end and print it on fanfold paper, a roll or individual sheets.
 - Bannerama checks for new versions by itself. You can also choose Bannerama > Check for Updates.
