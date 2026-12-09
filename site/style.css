@@ -56,7 +56,6 @@ a:hover { color: var(--blue); }
   display: grid;
   place-items: center;
   position: relative;
-  container-type: inline-size;
   background: white;
 }
 .strip::before, .strip::after {
@@ -68,12 +67,7 @@ a:hover { color: var(--blue); }
 }
 .strip::before { top: 0; border-bottom: 1px dashed #e2dfda; }
 .strip::after { bottom: 0; border-top: 1px dashed #e2dfda; }
-.strip img { width: 82%; }
-.strip img.sample { width: 91%; clip-path: inset(7% 0); }
-.strip img.sample[src$="valentine.png"] { width: 84%; }
-.strip strong { font: 700 8.5cqw/1 "Helvetica Neue", Arial, sans-serif; letter-spacing: -.045em; }
-.strip .birthday { font-size: 8cqw; }
-.strip .error { font: bold 10cqw/1 monospace; }
+.strip img { width: 100%; }
 .printer {
   display: none;
   position: absolute;
