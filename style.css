@@ -31,6 +31,33 @@ a:hover { color: var(--blue); }
 }
 .front main { overflow: visible; }
 .front h1 { width: min(315px, 82%); margin: 0 0 0 -6px; }
+.wordmark, #birthday button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+#birthday {
+  width: min(500px, 100% - 32px, 175svh);
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: #201f1b;
+}
+#birthday::backdrop { background: rgb(0 0 0 / 55%); }
+#birthday button:focus-visible { outline-offset: -4px; outline-color: white; }
+#birthday span {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 28px;
+  border-radius: 50%;
+  color: white;
+  background: rgb(0 0 0 / 60%);
+  font: 20px/28px system-ui;
+}
 .front p { margin: 0; }
 .front .lead {
   max-width: 47ch;
