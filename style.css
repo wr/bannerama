@@ -1,31 +1,80 @@
-/* The page is the app's own desk: gray dither, with paper lying on it. All the big type is
-   banners exported from Bannerama, so the only web type is the system font, as in the app. */
 :root {
   --paper: #fdfbf7;
-  --fold: #f5f3ee;
-  --ink: #262429;
-  --soft: #6b676e;
-  --hole: #7f7f7f;
-  --blue: #0a6fe0;
-  --gap: clamp(40px, 7vw, 96px);
+  --ink: #201f1b;
+  --soft: #56554f;
+  --blue: #234eaa;
+  --hole: #dedbd1;
+  --gap: clamp(48px, 7vw, 100px);
 }
-
 * { box-sizing: border-box; }
-
-html { background: #808080; }
-
 body {
   margin: 0;
+  background: #fffdf6;
   color: var(--ink);
-  font: 17px/1.5 system-ui, -apple-system, "Helvetica Neue", sans-serif;
+  font: 17px/1.5 "Helvetica Neue", Arial, sans-serif;
   -webkit-text-size-adjust: 100%;
-  background: conic-gradient(#888 25%, #787878 0 50%, #888 0 75%, #787878 0) 0 0 / 2px 2px;
 }
-
-main { overflow-x: clip; padding: var(--gap) 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); justify-items: center; }
-
+main { overflow: clip; }
+main:has(.doc) { padding-block: var(--gap); display: grid; justify-items: center; }
 img { display: block; max-width: 100%; height: auto; }
+a { color: inherit; text-underline-offset: .19em; }
+a:hover { color: var(--blue); }
+:is(a, button):focus-visible { outline: 3px solid var(--blue); outline-offset: 5px; }
 
+/* The Mac demo and printer footage share one wide frame. */
+.front {
+  background: #faf9f6;
+  font-family: system-ui, sans-serif;
+  width: min(760px, 100% - 44px);
+  margin-inline: auto;
+  padding-block: clamp(36px, 7vh, 88px) 32px;
+}
+.front main { overflow: visible; }
+.front h1 { width: min(315px, 82%); margin: 0 0 0 -6px; }
+.front p { margin: 0; }
+.front .lead {
+  max-width: 47ch;
+  margin-top: 16px;
+  font-size: clamp(20px, 2.5vw, 24px);
+  line-height: 1.33;
+  letter-spacing: -.028em;
+  text-wrap: pretty;
+}
+.front .downloads, .front nav, .front footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+}
+.front .downloads { margin-top: 24px; font-size: 16px; font-weight: 500; }
+.store { background: #242424; color: white; border-radius: 8px; padding: 10px 17px; text-decoration: none; }
+.store:hover { background: #444; color: white; }
+.window { position: relative; width: 100%; margin: 28px 0 18px; }
+.window video { border-radius: 10px; display: block; width: 100%; height: auto; }
+.window button { position: absolute; inset: 0; border-radius: 10px; padding: 0; background: none; border: none; cursor: pointer; }
+.window button span {
+  position: absolute; right: 12px; bottom: 12px; padding: 5px 11px;
+  border-radius: 16px; background: #191919da; color: white; font: 500 13px system-ui;
+}
+.window button.playing:not(:hover, :focus-visible) span { opacity: 0; }
+.about .printing { margin-top: 12px; max-width: 58ch; }
+.front .printing { text-wrap: pretty; }
+.printing a { white-space: nowrap; }
+.front footer {
+  justify-content: space-between;
+  margin-top: 36px;
+  border-top: 1px solid #d9d7d2;
+  padding-top: 20px;
+  font-size: 14px;
+  color: #605f5c;
+}
+@media (max-width: 510px) {
+  .front .downloads { gap: 14px; font-size: 14px; }
+  .store { padding-inline: 12px; }
+  .front nav { gap: 10px 15px; }
+  .front .printing { font-size: 16px; }
+  .window { margin-block: 26px 18px; }
+}
 
 /* One sheet of fanfold, holes down both sides. */
 .sheet {
@@ -44,26 +93,6 @@ img { display: block; max-width: 100%; height: auto; }
 .sheet > * { margin: 0; }
 .sheet > * + * { margin-top: 1.1em; }
 
-.get { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
-
-.button {
-  display: inline-block;
-  padding: 10px 22px;
-  border-radius: 999px;
-  background: var(--blue);
-  color: #fff;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.button:hover { background: #0862c8; }
-.button:active { background: #0756b0; }
-
-.needs, .small { color: var(--soft); font-size: 14px; }
-
-.sheet a:not(.button), .slip a:not(.button) { color: inherit; text-underline-offset: 2px; }
-.sheet a:not(.button):hover, .slip a:not(.button):hover { color: var(--blue); }
-
 /* A page of words, such as the privacy policy, on one long sheet, with the name at its head
    leading back to the front page. */
 .doc { width: min(720px, 100% - 32px); }
@@ -76,198 +105,3 @@ img { display: block; max-width: 100%; height: auto; }
 /* The changelog gives each version a heading, then a heading of the same size for what is new
    in it. On the page the second reads as a label under the first. */
 .changes h2 + h2 { margin-top: .5em; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--soft); }
-
-a:focus-visible { outline: 3px solid #fff; outline-offset: 3px; box-shadow: 0 0 0 6px var(--ink); }
-
-/* Below the printer, three parts: a picture lying on the desk, and a slip of paper with a few
-   words about it, tucked under its lower edge. */
-.part { width: 100%; display: grid; justify-items: center; }
-.card {
-  position: relative; z-index: 1;
-  width: min(34em, 100% - 32px);
-  margin-top: calc(var(--gap) * -.3);
-  padding: 18px 24px 20px;
-  background: var(--paper);
-  font-size: 15px;
-  box-shadow: 0 1px 0 rgb(0 0 0 / .25), 0 8px 16px -8px rgb(0 0 0 / .4);
-}
-.card > * { margin: 0; }
-.card > * + * { margin-top: .6em; }
-.card h2 { font-size: 19px; line-height: 1.3; }
-.card a { color: inherit; text-underline-offset: 2px; }
-.card a:hover { color: var(--blue); }
-
-/* A look of its own: three finished banners, lying across one another. */
-.strips { width: min(1000px, 100% - 24px); display: grid; justify-items: center; padding-bottom: 8px; }
-.strips img { height: auto; box-shadow: 0 1px 0 rgb(0 0 0 / .25), 0 10px 20px -10px rgb(0 0 0 / .5); }
-.strips img:nth-child(1) { width: 83%; justify-self: start; rotate: -1.2deg; }
-.strips img:nth-child(2) { width: 83%; justify-self: end; rotate: .8deg; margin-top: -2%; }
-.strips img:nth-child(3) { width: 100%; rotate: -.4deg; margin-top: -2%; }
-
-/* See it before you print it: the Mac window, with the iPhone lying on its corner. */
-.shots { position: relative; width: min(1160px, 100%); padding: 0 8px; }
-.window { width: 100%; margin-block: -4% -3%; }
-.shots + .card { margin-top: 20px; }
-.phone {
-  position: absolute; right: 2%; bottom: -20%;
-  width: 14%;
-  border: solid #111; border-width: clamp(3px, .7vw, 8px);
-  border-radius: clamp(12px, 3.2vw, 40px);
-  box-shadow: 0 1px 0 rgb(0 0 0 / .3), 0 16px 32px -12px rgb(0 0 0 / .6);
-}
-
-/* Prints on what you have: one banner on each kind of paper. */
-.papers { width: min(1000px, 100% - 24px); display: grid; gap: clamp(20px, 4vw, 36px); padding-bottom: calc(var(--gap) * .3); }
-.papers figure { margin: 0; display: grid; justify-items: center; gap: 10px; }
-.papers figcaption { color: #fff; font-size: 14px; text-shadow: 0 1px 2px rgb(0 0 0 / .45); }
-.papers img { box-shadow: 0 1px 0 rgb(0 0 0 / .25), 0 10px 20px -10px rgb(0 0 0 / .5); }
-.fanfold img { width: 100%; }
-/* a receipt roll prints in black only, and the banner comes out smaller */
-.roll img { width: 55%; filter: grayscale(1) brightness(1.04); }
-/* sideways sheets: each holds a slice of the banner, 10.5 in of the 55.6 in it prints at, with
-   a quarter inch left blank above and below; the slices are taped where they meet */
-.pages { width: 100%; display: flex; container-type: inline-size; }
-.pages i {
-  position: relative;
-  flex: none; width: 18.89cqw; height: 15.29cqw;
-  padding: .45cqw 0;
-  background: url(img/title.png) calc(var(--n) * -18.89cqw) 0 / auto 100% no-repeat content-box, #fff;
-  box-shadow: 0 1px 0 rgb(0 0 0 / .25), 0 10px 20px -10px rgb(0 0 0 / .5);
-  rotate: calc((var(--n) - 2.5) * .25deg);
-}
-.pages i:last-child { width: 5.55cqw; }
-.pages i + i::before, .pages i + i::after {
-  content: "";
-  position: absolute; left: -1.4cqw; width: 2.8cqw; height: 3cqw;
-  background: rgb(255 250 225 / .6);
-  box-shadow: 0 0 0 .5px rgb(0 0 0 / .08);
-}
-.pages i + i::before { top: -1cqw; rotate: 4deg; }
-.pages i + i::after { bottom: -1cqw; rotate: -3deg; }
-
-.links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
-
-/* The opening: the app's own Watch It Print. A dot matrix printer seen from above sits at the
-   right of the first screen, and the banner runs out of it to the left, so the name reads as
-   it appears. On a tall screen the whole picture is turned, as in the app, and the paper runs
-   up. Everything is measured in inches of paper, and --in is one inch in pixels. Without
-   print.js, or with reduced motion, the banner is simply already out. */
-.press {
-  --long: 66;                      /* inches of banner that should fit, where fitting matters */
-  --odd: 1;                        /* 1 for a banner with an odd number of sheets; print.js sets it */
-  --len: 100vw;                    /* the picture's long side */
-  --fit: calc((var(--len) - 12px) / (var(--long) + 2.4));       /* the whole banner on the screen */
-  --in: max(min(40px, var(--fit)), min(40px, 4.4svh));           /* or bigger, and its start runs off */
-  --sheet: calc(11 * var(--in));
-  --tail: calc(2.92 * var(--in));  /* paper past the title: round the roller, and 2.5 inches clear */
-  min-height: max(100svh, 560px);
-  padding: 16px 0;
-  display: flex; flex-direction: column; justify-content: center; gap: clamp(16px, 5vh, 64px);
-  overflow: clip;
-}
-
-.stage, .bed { height: calc(11.9 * var(--in)); }
-.stage { position: relative; }
-.bed { position: relative; width: var(--len); }
-
-.printer { position: absolute; right: 0; top: 0; height: 100%; width: calc(2.85 * var(--in)); }
-.over { z-index: 2; }
-.carriage { transform: translateY(calc(var(--u, 8.75) * 1px)); }    /* home is at the near end */
-
-.feed {
-  position: absolute;
-  z-index: 1;
-  left: 0; right: calc(1.63 * var(--in));           /* to where the paper goes out of sight round the roller */
-  top: calc(1.2 * var(--in));
-  height: calc(9.5 * var(--in));
-  overflow: hidden;
-  filter: drop-shadow(0 calc(.3 * var(--in)) calc(.5 * var(--in)) rgb(0 0 0 / .35));
-}
-/* the paper darkens as it turns away round the roller */
-.feed::after {
-  content: "";
-  position: absolute; inset: 0 0 0 auto; width: calc(.42 * var(--in));
-  background: linear-gradient(90deg, transparent, rgb(0 0 0 / .07), rgb(0 0 0 / .3));
-  pointer-events: none;
-}
-
-/* The strip: blank fanfold with the title at its trailing end, every other sheet a touch
-   darker as in the app. A banner longer than the screen runs off the far edge, start first, as
-   it does in the app; on a screen longer than the banner the blank leader does. The leader is a
-   screen long, so before the banner prints, blank paper already fills the screen, as it does in
-   the app's Watch It Print. */
-.paper {
-  position: absolute; top: 0; right: 0;
-  height: 100%;
-  margin: 0; padding-left: 100%; padding-right: var(--tail);
-  will-change: transform;
-  display: flex; justify-content: flex-end;
-  background:
-    linear-gradient(90deg, transparent 50%, rgb(0 0 0 / .022) 0)
-      calc(100% - var(--tail) - var(--odd) * var(--sheet)) 0 / calc(2 * var(--sheet)) 100% repeat-x,
-    url(img/blank.png) calc(100% - var(--tail)) 0 / auto 100% repeat-x,
-    var(--paper);
-}
-/* The tractor holes are holes: the desk shows through them. They are punched every half inch
-   down both edges, counted from the banner's end. */
-.paper {
-  --punch: calc(.085 * var(--in));
-  mask:
-    radial-gradient(circle at 50% calc(.25 * var(--in)), transparent var(--punch), #000 calc(var(--punch) + .5px))
-      calc(100% - var(--tail)) 0 / calc(.5 * var(--in)) 100% repeat-x,
-    radial-gradient(circle at 50% calc(100% - .25 * var(--in)), transparent var(--punch), #000 calc(var(--punch) + .5px))
-      calc(100% - var(--tail)) 0 / calc(.5 * var(--in)) 100% repeat-x;
-  mask-composite: intersect;
-}
-.paper img { flex: none; height: 100%; width: auto; max-width: none; }
-/* print.js lays the ink on a canvas over the title, and the title itself stays for its words */
-.paper canvas { position: absolute; top: 0; right: var(--tail); height: 100%; }
-.paper.inked img { opacity: 0; }
-
-/* Print another banner: a round paper button on the desk by the printer. */
-.again {
-  position: absolute; right: 14px; top: calc(100% + 8px); z-index: 3;
-  width: 40px; height: 40px; padding: 9px;
-  border: 0; border-radius: 50%;
-  background: var(--paper); color: var(--ink);
-  box-shadow: 0 1px 0 rgb(0 0 0 / .25), 0 8px 16px -8px rgb(0 0 0 / .5);
-  cursor: pointer;
-}
-.again svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.again:hover { color: var(--blue); }
-.again:active { translate: 0 1px; }
-.again:disabled { color: var(--soft); cursor: default; }
-.again:focus-visible { outline: 3px solid #fff; outline-offset: 3px; box-shadow: 0 0 0 6px var(--ink); }
-
-/* The words and the button, on a slip of paper on the desk by the banner. */
-.slip {
-  align-self: center;
-  width: min(560px, 100% - 32px);
-  padding: 22px 26px;
-  background: var(--paper);
-  box-shadow: 0 1px 0 rgb(0 0 0 / .25), 0 14px 28px -10px rgb(0 0 0 / .45);
-}
-/* the name again, small, for when the banner has run off the edge of the screen */
-.slip h1 { line-height: 0; }
-.slip .name { width: min(100%, 300px); margin-left: -2%; image-rendering: pixelated; }
-.slip > * { margin: 0; }
-/* a slip too narrow for the whole button says only App Store */
-.slip { container-type: inline-size; }
-@container (width < 210px) { .slip .wide { display: none; } }
-.slip > * + * { margin-top: 1em; }
-
-/* A tall screen: the picture turned a quarter turn, the printer at the foot and the slip beside. */
-@media (max-aspect-ratio: 1/1) {
-  .press {
-    --len: max(100svh, 560px);
-    --long: 55;
-    --in: min((var(--len) - 12px) / (var(--long) + 2.4), 42vw / 11.9);
-    padding: 0;
-    flex-direction: row; justify-content: flex-start; align-items: stretch; gap: 0;
-  }
-  .stage { flex: none; width: calc(11.9 * var(--in)); height: var(--len); }
-  .bed { transform-origin: 0 0; transform: translateX(calc(11.9 * var(--in))) rotate(90deg); }
-  .slip { flex: 1; width: auto; margin: 0 14px 0 4px; padding: 18px; font-size: 15px; }
-  .slip .button { padding-inline: 16px; }
-  .again { top: auto; bottom: 14px; right: auto; left: calc(100% + 6px); }
-}
