@@ -5,12 +5,24 @@
   const hint = button.querySelector('.hint');
   const status = document.querySelector('.print-status');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  // Rendered with the app's Swift engine by Tools/site-banners.
   const banners = [
-    { text: 'Bannerama', image: 'name' },
-    { text: 'IT IS YOUR BIRTHDAY.', style: 'birthday' },
-    { text: 'Welcome Home', image: 'welcome-home' },
-    { text: 'PC LOAD LETTER', style: 'error' },
-    { text: 'Be Mine', image: 'valentine' }
+    { text: 'Bannerama', image: 'bannerama' },
+    { text: 'IT IS YOUR BIRTHDAY.', image: 'birthday' },
+    { text: 'Welcome Home', image: 'welcome' },
+    { text: 'PC LOAD LETTER', image: 'letter' },
+    { text: 'Be Mine', image: 'mine' },
+    { text: 'Welcome to Macintosh', image: 'mac' },
+    { text: 'Happy Halloween', image: 'halloween' },
+    { text: 'OUT OF PAPER', image: 'paper' },
+    { text: 'Science Fair', image: 'science' },
+    { text: 'Lost Cat', image: 'cat' },
+    { text: 'Bon Voyage', image: 'voyage' },
+    { text: 'Happy New Year', image: 'new-year' },
+    { text: 'Merry Christmas', image: 'christmas' },
+    { text: 'Hello, world!', image: 'hello' },
+    { text: 'Go Team!', image: 'team' },
+    { text: 'Happy Birthday', image: 'cake' }
   ];
   let index = 0;
   let busy = false;
@@ -24,19 +36,11 @@
     strip.className = 'strip';
     const old = feed.firstElementChild;
     try {
-      if (banner.image) {
-        const img = new Image();
-        img.alt = banner.text;
-        img.src = 'img/' + banner.image + '.png';
-        if (next !== 0) img.className = 'sample';
-        await img.decode();
-        strip.append(img);
-      } else {
-        const message = document.createElement('strong');
-        message.className = banner.style;
-        message.textContent = banner.text;
-        strip.append(message);
-      }
+      const img = new Image();
+      img.alt = banner.text;
+      img.src = 'img/banners/' + banner.image + '.png';
+      await img.decode();
+      strip.append(img);
       feed.append(strip);
       if (!reduced.matches) {
         // Both sheets advance together, with fresh ink emerging on the right of the pins.
