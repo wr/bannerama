@@ -3,10 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bannerama: a banner maker for Mac, iPhone and iPad</title>
-<meta name="description" content="Make banners on your Mac, iPhone or iPad. Print on an Apple ImageWriter with AirWriter, or use an ordinary home printer.">
-<meta property="og:title" content="Bannerama">
-<meta property="og:description" content="Make banners on your Mac, iPhone or iPad. Print on an Apple ImageWriter with AirWriter, or use an ordinary home printer.">
+<title>Bannerama – Free banner maker for Mac, iPhone and iPad</title>
+<meta name="description" content="Download Bannerama free for Mac. Print a birthday banner across multiple pages on your home printer, or use an Apple ImageWriter with AirWriter.">
+<link rel="canonical" href="https://bannerama.wells.ee/">
+<meta name="robots" content="max-image-preview:large, max-video-preview:-1">
+<meta property="og:site_name" content="Bannerama">
+<meta property="og:title" content="Bannerama – Free banner maker for Mac, iPhone and iPad">
+<meta property="og:description" content="Download Bannerama free for Mac. Print a birthday banner across multiple pages on your home printer, or use an Apple ImageWriter with AirWriter.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://bannerama.wells.ee/">
 <meta property="og:image" content="https://bannerama.wells.ee/img/card.png">
@@ -15,38 +18,100 @@
 <meta property="og:image:alt" content="Bannerama in rainbow letters on a strip of fanfold paper, over the words: A banner maker for Mac, iPhone and iPad, in the spirit of the banner programs of the 1980s.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://bannerama.wells.ee/#website",
+      "name": "Bannerama",
+      "url": "https://bannerama.wells.ee/",
+      "publisher": {
+        "@id": "https://bannerama.wells.ee/#workshop"
+      }
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://bannerama.wells.ee/#workshop",
+      "name": "Wells Workshop",
+      "url": "https://shop.wells.ee/"
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://bannerama.wells.ee/#app",
+      "name": "Bannerama",
+      "url": "https://bannerama.wells.ee/",
+      "description": "A free banner maker for Mac, iPhone and iPad. Type a message, choose a bitmap font and add a picture at each end. Print on sheets, fanfold paper or a receipt roll.",
+      "applicationCategory": "DesignApplication",
+      "operatingSystem": "macOS 26 or later",
+      "isAccessibleForFree": true,
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD",
+        "url": "https://bannerama.wells.ee/#download"
+      },
+      "downloadUrl": "https://github.com/wr/bannerama/releases/latest/download/Bannerama.dmg",
+      "sameAs": "https://github.com/wr/bannerama",
+      "publisher": {
+        "@id": "https://bannerama.wells.ee/#workshop"
+      },
+      "softwareHelp": {
+        "@type": "WebPage",
+        "url": "https://bannerama.wells.ee/help/"
+      },
+      "releaseNotes": "https://bannerama.wells.ee/changes/",
+      "video": {
+        "@id": "https://bannerama.wells.ee/#demo"
+      }
+    },
+    {
+      "@type": "VideoObject",
+      "@id": "https://bannerama.wells.ee/#demo",
+      "name": "Making a Christmas banner in Bannerama and printing it on an ImageWriter II",
+      "description": "Type Merry Christmas, add a tree and a snowman, choose a font and trim, then print wirelessly with AirWriter on continuous fanfold paper.",
+      "thumbnailUrl": "https://bannerama.wells.ee/img/airwriter.jpg?v=6",
+      "contentUrl": "https://bannerama.wells.ee/img/airwriter.mp4?v=7",
+      "duration": "PT38.417S",
+      "uploadDate": "2026-12-08T23:15:49-05:00",
+      "about": {
+        "@id": "https://bannerama.wells.ee/#app"
+      }
+    }
+  ]
+}
+</script>
 </head>
 <body class="front">
 <main>
   <div class="about">
-    <h1>
-      <button class="wordmark" type="button" aria-label="Bannerama. Print another banner">
-        <span class="feed" aria-hidden="true">
-          <span class="strip"><img src="img/banners/bannerama.png" width="1520" height="304" alt="Bannerama"></span>
-        </span>
-        <img class="printer" src="img/printhead.svg" alt="">
-        <span class="hint" aria-hidden="true">don’t click here</span>
-      </button>
-    </h1>
+    <button class="wordmark" type="button" aria-label="Bannerama. Print another banner">
+      <span class="feed" aria-hidden="true">
+        <span class="strip"><img src="img/banners/bannerama.png" width="1520" height="304" alt="Bannerama"></span>
+      </span>
+      <img class="printer" src="img/printhead.svg" alt="">
+      <span class="hint" aria-hidden="true">don’t click here</span>
+    </button>
     <span class="print-status" role="status"></span>
     <script src="print.js?v=5" defer></script>
-    <p class="lead">A free banner maker for Mac, iPhone and iPad.</p>
+    <h1 class="lead"><span class="visually-hidden">Bannerama. </span>A free banner maker for Mac, iPhone and iPad.</h1>
     <p class="printing">Type a message, pick a font, and add cute icons at each&nbsp;end. Then print banners long enough to stretch across the room.</p>
-    <p class="downloads">
+    <p class="downloads" id="download">
       <a class="mac" href="https://github.com/wr/bannerama/releases/latest/download/Bannerama.dmg">Download for Mac</a>
       <button class="store" type="button" disabled>App Store <small>Coming soon... maybe?</small></button>
     </p>
   </div>
   <div class="window">
-    <video muted loop playsinline preload="none" poster="img/airwriter.jpg?v=6" width="1520" height="764"
+    <video id="demo" muted loop playsinline preload="none" poster="img/airwriter.jpg?v=6" width="1520" height="764"
            aria-label="Starting with blank fanfold paper in Bannerama on Mac, someone types “Merry Christmas,” adds a tree and a snowman, and changes the font, fill and trim. An ImageWriter II prints the banner via AirWriter in time-lapse.">
       <source src="img/airwriter.mp4?v=7" type="video/mp4">
       <img src="img/airwriter.jpg?v=6" alt="The Merry Christmas banner in Bannerama on Mac.">
     </video>
     <button hidden type="button"><span>Play demo</span></button>
   </div>
-  <p class="printing">With <a href="https://shop.wells.ee/products/airwriter/?ref=bannerama">AirWriter</a>, you can print wirelessly on an Apple ImageWriter. If you’re using an ordinary printer, just trim the pages and tape them together.</p>
+  <p class="printing">With <a href="https://shop.wells.ee/products/airwriter/?ref=bannerama">AirWriter</a>, you can print wirelessly on an Apple ImageWriter. On a home printer, <a href="help/#sheets">print across multiple pages</a>, trim the edges and tape them together.</p>
   <script>
     const demo = document.querySelector('.window video');
     const control = demo.nextElementSibling;
