@@ -515,7 +515,7 @@ struct PaperView: View {
             ZStack(alignment: .topLeading) {
                 Color.clear
                 if let image, scale > 0 {
-                    GlidingPaper(image: image, shape: paper, scale: scale, origin: origin) { editor(inch: $0) }
+                    GlidingPaper(image: image, shape: paper, banner: layout.length, scale: scale, origin: origin) { editor(inch: $0) }
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)

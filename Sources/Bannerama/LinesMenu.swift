@@ -44,9 +44,12 @@ struct LinesMenu: View {
         } label: {
             icon(banner.split)
                 #if os(iOS)
-                .frame(width: 28, height: 32)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
                 #endif
         }
+        #if os(iOS)
+        .padding(.horizontal, -8).padding(.vertical, -6)         // a fingertip's room, in a 28 by 32 space
+        #endif
         .help("Two lines: how they share the height. Press Return to start the second line.")
         .accessibilityLabel("Two Lines")
         .accessibilityValue(banner.split.name)

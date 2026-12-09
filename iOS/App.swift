@@ -153,7 +153,7 @@ struct ContentView: View {
                               focus: { on in DispatchQueue.main.async { typing = on; if !on { closeEmptyLine() } } },
                               returnKey: line == 0 ? .next : .done)
                 if let paper, scale > 0 {
-                    GlidingPaper(image: paper, shape: shape, scale: scale, origin: origin) { inch in
+                    GlidingPaper(image: paper, shape: shape, banner: layout.length, scale: scale, origin: origin) { inch in
                         PaperMarks(layout: layout, paper: shape, inch: inch, text: banner.title, caret: caret, anchor: anchor,
                                    typing: typing, left: $banner.left, right: $banner.right, hint: "Tap the paper to type your banner", line: line)
                     }
@@ -383,11 +383,13 @@ struct ContentView: View {
                 Divider().frame(height: 22)
                 fitButton
             }
-            VStack(spacing: 10) {
+            VStack(spacing: 6) {
                 HStack(spacing: 6) {
-                    ScrollView(.horizontal, showsIndicators: false) { fills.padding(.horizontal, 2).padding(.vertical, 2) }
+                    // the padding is room for a tap to miss by: a scrolling row takes none outside itself
+                    ScrollView(.horizontal, showsIndicators: false) { fills.padding(.horizontal, 2).padding(.vertical, 6) }
                     linesMenu
                 }
+                .padding(.top, -4)
                 // the longest font and trim names together are wider than an iPhone: then this row scrolls too
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 6) {
@@ -424,7 +426,7 @@ struct ContentView: View {
         HStack(spacing: 6) {
             ForEach(Fill.all, id: \.self) { f in
                 Tile(image: cached("fill \(banner.font) \(f.name) \(banner.mono)") { renderSample(letter: "A", font: banner.font, fill: f, mono: banner.mono, px: 88) },
-                     label: f.name, selected: banner.fill == f, size: 32) { banner.fill = f }
+                     label: f.name, selected: banner.fill == f, size: 32, miss: CGSize(width: 3, height: 6)) { banner.fill = f }
             }
         }
     }
@@ -452,8 +454,10 @@ struct ContentView: View {
 
     var fitButton: some View {
         Button { withAnimation(.easeOut(duration: 0.2)) { fit() } } label: {
-            Image(systemName: "arrow.up.left.and.down.right.magnifyingglass").frame(width: 28, height: 32)
+            Image(systemName: "arrow.up.left.and.down.right.magnifyingglass")
+                .frame(width: 44, height: 44).contentShape(Rectangle())
         }
+        .padding(.horizontal, -8).padding(.vertical, -6)         // a fingertip's room, in a 28 by 32 space
         .keyboardShortcut("0")
         .accessibilityLabel("Show the whole banner")
     }
