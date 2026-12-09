@@ -149,13 +149,13 @@ struct ContentView: View {
                             line = 0; anchor = nil; caret = Banner.readyMade[i].text.count
                             var b = Banner.readyMade[i]; b.mono = banner.mono
                             banner = b
-                            fit(Layout(b))
+                            refresh(whole: true)
                         }
                     }
                 } label: { Label("Ready-Made Banners", systemImage: "rectangle.stack") }
                 .help("Start from a ready-made banner")
                 .disabled(watching)
-                Button { let b = banner.surprised(); banner = b; withAnimation(.easeOut(duration: 0.2)) { fit(Layout(b)) } } label: { Label("Surprise Me", systemImage: "wand.and.sparkles") }
+                Button { let b = banner.surprised(); banner = b; refresh(whole: true) } label: { Label("Surprise Me", systemImage: "wand.and.sparkles") }
                     .labelStyle(.titleAndIcon)
                     .help("A new look for the same words")
                     .keyboardShortcut("t")
@@ -202,23 +202,23 @@ struct ContentView: View {
             } else if autoMono {
                 history.automatic = banner.mono; banner.mono = false; autoMono = false
             }
-            refresh()
-            withAnimation(.easeOut(duration: 0.2)) { fit() }
+            refresh(whole: true)
         }
         .onChange(of: line) {
             // a second line coming or going changes the banner's length: show all of it again
             let lines = layout.bands.count
             refresh()
-            if layout.bands.count != lines { withAnimation(.easeOut(duration: 0.2)) { fit() } }
+            if layout.bands.count != lines { withAnimation(.paper) { fit() } }
         }
         .onChange(of: showPrint) {
             // what prints has no room for an empty second line, so the paper does not show one either
             if showPrint, line == 1, banner.text2.isEmpty { line = 0; anchor = nil; caret = banner.text.count }
         }
-        .onChange(of: receiptWidth) { refresh(); withAnimation(.easeOut(duration: 0.2)) { fit() } }
-        .onChange(of: caret) { showCaret() }
+        .onChange(of: receiptWidth) { refresh(whole: true) }
+        .onChange(of: caret) { withAnimation(.paper) { showCaret() } }
         .onChange(of: watching) { if !watching { PrinterSound.silence() } }   // at once, however the preview was closed
-        .onChange(of: layout.length) { showCaret() }
+        .onChange(of: layout.length) { withAnimation(.paper) { showCaret() } }
+        .onChange(of: viewSize) { old, _ in follow(shape, in: old) }
         .onAppear { findPrinter() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in findPrinter() }
     }
@@ -227,16 +227,22 @@ struct ContentView: View {
     /// The file's name once the banner is saved; until then, its words.
     var name: String { file?.deletingPathExtension().lastPathComponent ?? (banner.isBlank ? "New Banner" : banner.title) }
 
-    /// Lays the banner out again and redraws it on the chosen printer's paper.
-    func refresh() {
+    /// Lays the banner out again and redraws it on the chosen printer's paper. With `whole` it
+    /// then shows all of the paper; without, the view follows the paper as it grows and shrinks.
+    func refresh(whole: Bool = false) {
         let L = Layout(banner, open: line == 1)
         let plan = printPlan(for: printerName, layout: L)
-        layout = L
-        shape = paperShape(plan, L)
+        let old = shape, new = paperShape(plan, L)
         let d = describe(plan, L)
         facts = (d.paper, d.size)
         caret = min(caret, banner[line].count)
-        paper = renderPaper(L, on: shape, ppi: 64)       // 8 pixels to a cell, so cell edges land on pixels
+        // another kind of paper is swapped at once; the same kind glides to its new length
+        withAnimation(scale > 0 && new.kind == old.kind ? .paper : nil) {
+            layout = L
+            shape = new
+            paper = renderPaper(L, on: new.withSpare, ppi: 64)       // 8 pixels to a cell, so cell edges land on pixels
+            if whole { fit() } else if new != old { follow(old, in: viewSize) }
+        }
     }
 
     /// Until one is chosen: the printer on this Mac that takes the banner as one long page, if any.
@@ -250,21 +256,40 @@ struct ContentView: View {
     // MARK: typing on the paper
 
     // The paper lies on a canvas: it can be zoomed and pushed about freely. `origin` is where the
-    // banner's own corner sits, so typing never moves the letters; the paper grows around them.
+    // banner's own corner sits. Typing leaves the paper where it is, and the letters make room on it.
 
     /// Room kept clear at the bottom of the canvas for the bar.
     let barClear: CGFloat = 64
     let zoomRange: ClosedRange<CGFloat> = 1.5...400
 
     /// Shows the whole paper, centered between the toolbar and the bar.
-    func fit(_ L: Layout? = nil) {
+    func fit() {
         guard viewSize.width > 0 else { return }
-        let L = L ?? layout
-        let p = paperShape(printPlan(for: printerName, layout: L), L)
-        let h = viewSize.height - barClear
-        let s = min(zoomRange.upperBound, max(zoomRange.lowerBound, min((viewSize.width - 64) / p.length, h * 0.72 / p.width)))
+        center(at: fitScale(shape, in: viewSize))
+    }
+
+    /// The zoom that shows all of `p` in a canvas of `size`.
+    func fitScale(_ p: PaperShape, in size: CGSize) -> CGFloat {
+        min(zoomRange.upperBound, max(zoomRange.lowerBound, min((size.width - 64) / p.length, (size.height - barClear) * 0.72 / p.width)))
+    }
+
+    func center(at s: CGFloat) {
         scale = s
-        origin = CGPoint(x: (viewSize.width - p.length * s) / 2 + p.start * s, y: (h - p.width * s) / 2 + p.top * s)
+        origin = CGPoint(x: (viewSize.width - shape.length * s) / 2 + shape.start * s,
+                         y: (viewSize.height - barClear - shape.width * s) / 2 + shape.top * s)
+    }
+
+    /// The paper was `old`, or the canvas was `size`. If the zoom had room for all of the paper, it
+    /// still does, and the paper is centered. Zoomed in on a part of it, that part stays put.
+    func follow(_ old: PaperShape, in size: CGSize) {
+        guard scale > 0, size.width > 0, viewSize.width > 0 else { return }
+        if old.length * scale <= size.width + 1, old.width * scale <= size.height + 1 {
+            // as far in or out from the whole paper as before
+            let s = scale * fitScale(shape, in: viewSize) / fitScale(old, in: size)
+            center(at: max(zoomRange.lowerBound, min(s, (viewSize.width - 64) / shape.length)))
+        } else {
+            origin.x += ((old.still - old.start) - (shape.still - shape.start)) * scale
+        }
     }
 
     /// Zooms about a point on the paper, given in inches from the paper's corner: it stays put.
@@ -302,6 +327,8 @@ struct ContentView: View {
     func showCaret() {
         let carets = layout.band(line).carets
         guard scale > 0, viewSize.width > 0, !carets.isEmpty else { return }
+        let x0 = origin.x - shape.start * scale
+        if x0 >= 0, x0 + shape.length * scale <= viewSize.width { return }      // both ends are in view
         let c = carets[max(0, min(caret, carets.count - 1))]
         let x = origin.x + c * layout.cell * scale, edge: CGFloat = 70
         if x > viewSize.width - edge { origin.x -= x - (viewSize.width - edge) }
@@ -488,12 +515,7 @@ struct PaperView: View {
             ZStack(alignment: .topLeading) {
                 Color.clear
                 if let image, scale > 0 {
-                    Image(decorative: image, scale: 2)
-                        .resizable().interpolation(scale > 48 ? .none : .medium)
-                        .frame(width: paper.length * scale, height: paper.width * scale)
-                        .shadow(color: .black.opacity(0.35), radius: 18, y: 8)
-                        .overlay(alignment: .topLeading) { editor(inch: scale) }
-                        .offset(x: origin.x - paper.start * scale, y: origin.y - paper.top * scale)
+                    GlidingPaper(image: image, shape: paper, scale: scale, origin: origin) { editor(inch: $0) }
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)

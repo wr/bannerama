@@ -513,6 +513,21 @@ struct PaperShape: Equatable {
     var top: CGFloat             // where its top edge sits
     var seams: [CGFloat] = []    // where sheets join
 
+    /// The place along the paper that typing leaves alone, in inches from its left end. Fanfold
+    /// keeps the banner in the middle of its sheets, so it grows both ways from there; other
+    /// paper grows at its right end.
+    var still: CGFloat { kind == .fanfold ? length / 2 : 0 }
+
+    /// How much more paper is drawn past each end than shows, in inches, for `GlidingPaper` to
+    /// pull in when the paper gets shorter. Two sheets, so every other one is still the darker.
+    static let spare = 2 * Fanfold.sheet
+    /// This paper with the spare at each end.
+    var withSpare: PaperShape {
+        var p = self
+        p.length += 2 * Self.spare; p.start += Self.spare; p.seams = seams.map { $0 + Self.spare }
+        return p
+    }
+
     static func fanfold(_ layout: Layout) -> PaperShape {
         PaperShape(kind: .fanfold, length: Fanfold.paperLength(for: layout.length), width: Fanfold.width,
                    start: Fanfold.start(for: layout.length),

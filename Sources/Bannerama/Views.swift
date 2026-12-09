@@ -114,6 +114,65 @@ struct PictureSlot: View {
     }
 }
 
+extension Animation {
+    /// How the paper moves when typing changes its length. A spring, so quick typing runs
+    /// together into one movement.
+    static let paper = Animation.smooth(duration: 0.25)
+}
+
+/// The paper on the canvas, and what sits on it. When the paper gets longer or shorter in an
+/// animation, its ends slide to their new places while the banner zooms. Animating the picture's
+/// frame would not do: the new banner would start out squeezed into the old paper's shape.
+struct GlidingPaper<Marks: View>: View, Animatable {
+    let image: CGImage               // drawn on `shape.withSpare`
+    let shape: PaperShape
+    let marks: (CGFloat) -> Marks    // laid out at this many points to the inch, from the paper's corner
+    private var scale: CGFloat       // points to the inch
+    private var still: CGFloat       // where the paper's `still` place is, across the canvas
+    private var top: CGFloat         // and the paper's top edge
+    private var left: CGFloat        // and its two ends
+    private var right: CGFloat
+
+    /// `origin` is where the banner's top-left corner sits in the canvas.
+    init(image: CGImage, shape: PaperShape, scale: CGFloat, origin: CGPoint, @ViewBuilder marks: @escaping (CGFloat) -> Marks) {
+        self.image = image; self.shape = shape; self.scale = scale; self.marks = marks
+        left = origin.x - shape.start * scale
+        right = left + shape.length * scale
+        still = left + shape.still * scale
+        top = origin.y - shape.top * scale
+    }
+
+    var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>>> {
+        get { .init(.init(scale, still), .init(top, .init(left, right))) }
+        set {
+            scale = newValue.first.first; still = newValue.first.second
+            top = newValue.second.first; left = newValue.second.second.first; right = newValue.second.second.second
+        }
+    }
+
+    var body: some View {
+        let corner = still - shape.still * scale                  // the paper's, at this moment's zoom
+        let drawn = shape.withSpare, x = corner - PaperShape.spare * scale
+        let height = shape.width * scale
+        let from = max(left, x), to = max(from, min(right, x + drawn.length * scale))
+        return ZStack(alignment: .topLeading) {
+            Image(decorative: image, scale: 2)
+                .resizable().interpolation(scale > 48 ? .none : .medium)
+                .frame(width: drawn.length * scale, height: height)
+                .offset(x: x - from)
+                .frame(width: to - from, height: height, alignment: .topLeading)
+                .clipped()
+                .shadow(color: .black.opacity(0.35), radius: 18, y: 8)
+                .allowsHitTesting(false)
+                .offset(x: from, y: top)
+            marks(scale)
+                .frame(width: shape.length * scale, height: height, alignment: .topLeading)
+                .offset(x: corner, y: top)
+        }
+        .transaction { $0.animation = nil }                       // each moment is already worked out above
+    }
+}
+
 /// What sits on the paper over the banner, laid out at `inch` points to the inch from the paper's
 /// corner: the typing caret, the selection, and a spot at each end to choose a picture.
 struct PaperMarks: View {
