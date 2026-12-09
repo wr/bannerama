@@ -81,12 +81,12 @@ struct ContentView: View {
                             line = 0; anchor = nil; caret = Banner.readyMade[i].text.count
                             var b = Banner.readyMade[i]; b.mono = banner.mono
                             banner = b
-                            fit(Layout(b))
+                            refresh(whole: true)
                         }
                     }
                 } label: { Label("Ready-Made Banners", systemImage: "rectangle.stack") }
                 .disabled(watching)
-                Button { let b = banner.surprised(); banner = b; withAnimation(.easeOut(duration: 0.2)) { fit(Layout(b)) } } label: {
+                Button { let b = banner.surprised(); banner = b; refresh(whole: true) } label: {
                     Label("Surprise Me", systemImage: "wand.and.sparkles")
                 }
                 .keyboardShortcut("t")
@@ -119,25 +119,22 @@ struct ContentView: View {
         }
         .onChange(of: banner, initial: true) { refresh() }
         .modifier(BannerUndo(banner: $banner, caret: $caret, anchor: $anchor, history: history))
-        .modifier(BannerFiles(banner: banner) { b in anchor = nil; caret = b.text.count; banner = b; fit(Layout(b)) })
-        .onChange(of: choice) {
-            refresh()
-            withAnimation(.easeOut(duration: 0.2)) { fit() }
-        }
+        .modifier(BannerFiles(banner: banner) { b in anchor = nil; caret = b.text.count; banner = b; refresh(whole: true) })
+        .onChange(of: choice) { refresh(whole: true) }
         .onChange(of: line) {
             // a second line coming or going changes the banner's length: show all of it again
             let lines = layout.bands.count
             refresh()
-            if layout.bands.count != lines { withAnimation(.easeOut(duration: 0.2)) { fit() } }
+            if layout.bands.count != lines { withAnimation(.paper) { fit() } }
         }
         .onChange(of: showPrint) {
             // what prints has no room for an empty second line, so the paper does not show one either
             if showPrint { closeEmptyLine() }
         }
-        .onChange(of: receiptWidth) { refresh(); withAnimation(.easeOut(duration: 0.2)) { fit() } }
-        .onChange(of: caret) { showCaret() }
+        .onChange(of: receiptWidth) { refresh(whole: true) }
+        .onChange(of: caret) { withAnimation(.paper) { showCaret() } }
         .onChange(of: watching) { if !watching { PrinterSound.silence() } }   // at once, however the preview was closed
-        .onChange(of: layout.length) { settle(); showCaret() }
+        .onChange(of: layout.length) { withAnimation(.paper) { settle(); showCaret() } }
         .onChange(of: viewSize) { old, new in
             if scale == 0 || old.width != new.width {
                 fit()                                    // the first measure, or the device was turned
@@ -156,16 +153,10 @@ struct ContentView: View {
                               focus: { on in DispatchQueue.main.async { typing = on; if !on { closeEmptyLine() } } },
                               returnKey: line == 0 ? .next : .done)
                 if let paper, scale > 0 {
-                    Image(decorative: paper, scale: 2)
-                        .resizable().interpolation(scale > 48 ? .none : .medium)
-                        .frame(width: shape.length * scale, height: shape.width * scale)
-                        .shadow(color: .black.opacity(0.35), radius: 18, y: 8)
-                        .allowsHitTesting(false)
-                        .overlay(alignment: .topLeading) {
-                            PaperMarks(layout: layout, paper: shape, inch: scale, text: banner.title, caret: caret, anchor: anchor,
-                                       typing: typing, left: $banner.left, right: $banner.right, hint: "Tap the paper to type your banner", line: line)
-                        }
-                        .offset(x: origin.x - shape.start * scale, y: origin.y - shape.top * scale)
+                    GlidingPaper(image: paper, shape: shape, scale: scale, origin: origin) { inch in
+                        PaperMarks(layout: layout, paper: shape, inch: inch, text: banner.title, caret: caret, anchor: anchor,
+                                   typing: typing, left: $banner.left, right: $banner.right, hint: "Tap the paper to type your banner", line: line)
+                    }
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
@@ -203,21 +194,27 @@ struct ContentView: View {
         case .sheets(let paper, let margin, _, _, let name):
             sheet = (paper, margin, name); choice = .sheets
         }
-        refresh()
-        withAnimation(.easeOut(duration: 0.2)) { fit() }
+        refresh(whole: true)
     }
 
-    /// Lays the banner out again and redraws it on its paper.
-    func refresh() {
+    /// Lays the banner out again and redraws it on its paper. With `whole` it then shows all of
+    /// the paper; without, the view follows the paper as it grows and shrinks.
+    func refresh(whole: Bool = false) {
         let L = Layout(banner, open: line == 1)
         let p = plan(L)
-        layout = L
-        shape = paperShape(p, L)
+        let old = shape, new = paperShape(p, L)
         let d = describe(p, L)
         facts = (d.paper, d.size)
         caret = min(caret, banner[line].count)
-        // 8 pixels to a cell, so cell edges land on pixels; half that for a banner too long to draw at once
-        paper = renderPaper(L, on: shape, ppi: shape.length * 64 > 16000 ? 32 : 64)
+        // another kind of paper is swapped at once; the same kind glides to its new length
+        withAnimation(scale > 0 && new.kind == old.kind ? .paper : nil) {
+            layout = L
+            shape = new
+            // 8 pixels to a cell, so cell edges land on pixels; half that for a banner too long to draw at once
+            let drawn = new.withSpare
+            paper = renderPaper(L, on: drawn, ppi: drawn.length * 64 > 16000 ? 32 : 64)
+            if whole { fit() } else if new != old { follow(old) }
+        }
     }
 
     // The paper stays in the middle of the canvas, top to bottom, and only slides side to side,
@@ -231,13 +228,28 @@ struct ContentView: View {
     }
 
     /// Shows the whole paper, in the middle of the canvas.
-    func fit(_ L: Layout? = nil) {
+    func fit() {
         guard viewSize.width > 0, viewSize.height > 0 else { return }
-        let L = L ?? layout
-        let p = paperShape(plan(L), L)
-        let s = zoomRange(p).lowerBound
+        center(at: zoomRange().lowerBound)
+    }
+
+    func center(at s: CGFloat) {
         scale = s
-        origin = CGPoint(x: (viewSize.width - p.length * s) / 2 + p.start * s, y: (viewSize.height - p.width * s) / 2 + p.top * s)
+        origin = CGPoint(x: (viewSize.width - shape.length * s) / 2 + shape.start * s, y: (viewSize.height - shape.width * s) / 2 + shape.top * s)
+    }
+
+    /// The paper was `old`. If the zoom had room for all of it, it still does, and the paper is
+    /// centered. Zoomed in on a part of it, that part stays put.
+    func follow(_ old: PaperShape) {
+        guard scale > 0, viewSize.width > 0, viewSize.height > 0 else { return }
+        if old.length * scale <= viewSize.width + 1 {
+            // as far in from the whole paper as before
+            let s = scale * zoomRange().lowerBound / zoomRange(old).lowerBound
+            center(at: min(s, (viewSize.width - 32) / shape.length))
+        } else {
+            origin.x += ((old.still - old.start) - (shape.still - shape.start)) * scale
+        }
+        settle()
     }
 
     /// Zooms in or out. What is under the fingers stays put from side to side; up and down the
