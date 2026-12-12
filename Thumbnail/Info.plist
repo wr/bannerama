@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The thumbnail extension: what it is and which files it draws. Xcode adds the rest of the keys
+     on iPhone and iPad, from project.yml; Tools/bundle.sh adds them on the Mac. -->
+<plist version="1.0">
+<dict>
+    <key>NSExtension</key>
+    <dict>
+        <key>NSExtensionPointIdentifier</key><string>com.apple.quicklook.thumbnail</string>
+        <!-- the module name and class in ThumbnailProvider.swift -->
+        <key>NSExtensionPrincipalClass</key><string>BanneramaThumbnail.ThumbnailProvider</string>
+        <key>NSExtensionAttributes</key>
+        <dict>
+            <key>QLSupportedContentTypes</key><array><string>ee.wells.bannerama.banner</string></array>
+            <!-- a banner is a picture, so it is worth drawing at every size -->
+            <key>QLThumbnailMinimumDimension</key><integer>0</integer>
+        </dict>
+    </dict>
+</dict>
+</plist>

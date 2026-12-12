@@ -130,6 +130,11 @@ for helper in \
     [[ -e "$helper" ]] || { echo "error: $helper is missing; has Sparkle's layout changed?" >&2; exit 1; }
     codesign --force --sign "$SIGN_IDENTITY" --timestamp --options runtime "$helper"
 done
+# The thumbnail extension, which draws banner files' icons in Finder, keeps the sandbox it needs.
+THUMBNAIL="$APP_PATH/Contents/PlugIns/BanneramaThumbnail.appex"
+[[ -e "$THUMBNAIL" ]] || { echo "error: $THUMBNAIL is missing" >&2; exit 1; }
+codesign --force --sign "$SIGN_IDENTITY" --timestamp --options runtime \
+    --entitlements Thumbnail/Thumbnail.entitlements "$THUMBNAIL"
 codesign --force --sign "$SIGN_IDENTITY" --timestamp --options runtime "$APP_PATH"
 codesign --verify --deep --strict --verbose=2 "$APP_PATH"
 
