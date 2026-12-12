@@ -43,7 +43,9 @@ BANNERAMA_APPSTORE=1 BANNERAMA_SIGN_IDENTITY="Apple Distribution" BANNERAMA_PROF
 
 That puts the profile inside the app, signs it, and wraps it in `.build/Bannerama.pkg`, signed
 too. Add `BANNERAMA_VERSION` and `BANNERAMA_BUILD` for the version and build number, and
-`BANNERAMA_UNIVERSAL=1` to build for Intel Macs as well. The store takes each build number only
+`BANNERAMA_UNIVERSAL=1` to build for Intel Macs as well. For TestFlight, the thumbnail
+extension inside the app needs a profile of its own too, for `ee.wells.bannerama.thumbnail`:
+name it in `BANNERAMA_THUMBNAIL_PROFILE`. The store takes each build number only
 once, so after an upload it turned away, send the next one with a higher `BANNERAMA_BUILD`.
 
 ## iPhone and iPad
@@ -67,6 +69,12 @@ printers, choose the printer directly in Bannerama’s Print sheet.
 
 The drawing, the paper and most of the window are shared: they are in `Sources/Bannerama`. The
 Mac's own window is `Sources/Bannerama/App.swift`, and the iPhone and iPad's is in `iOS`.
+
+`Thumbnail` is a small extension that draws each `.bannerama` file's icon in Finder and Files:
+the picture of the banner saved inside the file. Without it they show a blank page. Both apps
+carry it: `Tools/bundle.sh` builds it into the Mac app, and the `BanneramaThumbnail` target into
+the iPhone and iPad app. A Mac shows the icons once a copy of the app with it inside has been
+opened. `swift run` does not build it.
 
 ## Fonts
 

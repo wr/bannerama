@@ -21,6 +21,9 @@ targets:
       # the app icon, an Icon Composer file; the Mac app gets the same one from Tools/bundle.sh
       - path: Icon/Bannerama.icon
         buildPhase: resources
+    dependencies:
+      # draws banner files' icons in Files; built into the app
+      - target: BanneramaThumbnail
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ee.wells.bannerama      # the same as the Mac app
@@ -38,3 +41,27 @@ targets:
         INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "Bannerama uses Bluetooth to find your receipt printer and print banners on it."
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+  # The thumbnail extension: it draws each banner file's icon in Files, from the picture inside
+  # the file. The Mac app builds the same one in Tools/bundle.sh.
+  BanneramaThumbnail:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Thumbnail
+        excludes:
+          - Thumbnail.entitlements      # the Mac's; an extension on iPhone needs none
+    dependencies:
+      - sdk: QuickLookThumbnailing.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ee.wells.bannerama.thumbnail
+        PRODUCT_MODULE_NAME: BanneramaThumbnail      # Thumbnail/Info.plist names its class by it
+        DEVELOPMENT_TEAM: P3V9EZ525M
+        CODE_SIGN_STYLE: Automatic
+        MARKETING_VERSION: "1.0"      # the same as the app, which the App Store requires
+        CURRENT_PROJECT_VERSION: 1
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Thumbnail/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: Bannerama

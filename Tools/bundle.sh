@@ -1,7 +1,9 @@
 #!/bin/sh
-# Builds Bannerama.app in .build, with the icon from Icon/Bannerama.icon (an Icon Composer file)
-# and the bitmap fonts from Fonts/homage.json inside it. The app is not signed: Tools/release.sh
-# does that. `swift run Bannerama` still works, but only an app bundle can carry the icon.
+# Builds Bannerama.app in .build, with the icon from Icon/Bannerama.icon (an Icon Composer file),
+# the bitmap fonts from Fonts/homage.json and the thumbnail extension from Thumbnail/ inside it.
+# The app is not signed: Tools/release.sh does that. Only the extension is, for this Mac alone,
+# because the Mac runs no extension without a signature. `swift run Bannerama` still works, but
+# only an app bundle can carry the icon and draw banner files' icons in Finder.
 # Run from the package folder:  Tools/bundle.sh   then   open .build/Bannerama.app
 #
 # Optional settings, which Tools/release.sh fills in:
@@ -23,14 +25,18 @@
 #   BANNERAMA_INSTALLER_IDENTITY  the certificate that signs the installer package:
 #                                 "3rd Party Mac Developer Installer". The package, which is
 #                                 what the store takes, is then .build/Bannerama.pkg.
+# and, for TestFlight, the thumbnail extension's own profile, for ee.wells.bannerama.thumbnail:
+#   BANNERAMA_THUMBNAIL_PROFILE
 set -e
 cd "$(dirname "$0")/.."
 version="${BANNERAMA_VERSION:-1.0}"
 build="${BANNERAMA_BUILD:-1}"
 if [ "${BANNERAMA_UNIVERSAL:-}" = 1 ]; then
     set -- -c release --arch arm64 --arch x86_64
+    archs="arm64 x86_64"
 else
     set -- -c release
+    archs="$(uname -m)"
 fi
 appstore="${BANNERAMA_APPSTORE:-}"
 if [ "$appstore" = 1 ]; then
@@ -64,6 +70,32 @@ if [ "${BANNERAMA_UPDATES:-}" = 1 ]; then
     updates="    <key>SUFeedURL</key><string>https://raw.githubusercontent.com/wr/bannerama/gh-pages/appcast.xml</string>
     <key>SUPublicEDKey</key><string>NUW/cpxaKEqfwn2Uca4Zz9n01EmxhN0RRwhdma8GIuM=</string>"
 fi
+# The thumbnail extension, which draws each banner file's icon in Finder: the picture inside the
+# file. It is not part of the Swift package: it is one file, built here for each kind of Mac
+# and put inside the app. An extension starts in the system's NSExtensionMain, not a main of its own.
+appex="$app/Contents/PlugIns/BanneramaThumbnail.appex"
+mkdir -p "$appex/Contents/MacOS"
+for arch in $archs; do
+    xcrun swiftc -O -parse-as-library -application-extension -module-name BanneramaThumbnail \
+        -target "$arch-apple-macos26.0" Thumbnail/ThumbnailProvider.swift \
+        -Xlinker -application_extension -Xlinker -e -Xlinker _NSExtensionMain \
+        -o ".build/BanneramaThumbnail-$arch"
+done
+lipo -create $(for arch in $archs; do echo ".build/BanneramaThumbnail-$arch"; done) \
+    -output "$appex/Contents/MacOS/BanneramaThumbnail"
+# Thumbnail/Info.plist says what it draws; the rest is what every bundle says about itself
+cp Thumbnail/Info.plist "$appex/Contents/Info.plist"
+/usr/libexec/PlistBuddy \
+    -c "Add :CFBundleName string BanneramaThumbnail" \
+    -c "Add :CFBundleDisplayName string Bannerama" \
+    -c "Add :CFBundleExecutable string BanneramaThumbnail" \
+    -c "Add :CFBundleIdentifier string ee.wells.bannerama.thumbnail" \
+    -c "Add :CFBundlePackageType string XPC!" \
+    -c "Add :CFBundleInfoDictionaryVersion string 6.0" \
+    -c "Add :CFBundleShortVersionString string $version" \
+    -c "Add :CFBundleVersion string $build" \
+    -c "Add :LSMinimumSystemVersion string 26.0" \
+    "$appex/Contents/Info.plist" >/dev/null
 xcrun actool Icon/Bannerama.icon --compile "$app/Contents/Resources" --app-icon Bannerama \
     --platform macosx --minimum-deployment-target 26.0 \
     --output-partial-info-plist .build/icon-info.plist --output-format human-readable-text >/dev/null
@@ -120,9 +152,24 @@ if [ "$appstore" = 1 ]; then
         /usr/libexec/PlistBuddy -c "Add :com.apple.application-identifier string $team.ee.wells.bannerama" \
             -c "Add :com.apple.developer.team-identifier string $team" "$entitlements"
     fi
+    # The thumbnail extension takes a profile of its own, for its own identifier. The store
+    # takes it without one, but TestFlight does not.
+    thumbnail_entitlements=Thumbnail/Thumbnail.entitlements
+    if [ -n "${BANNERAMA_THUMBNAIL_PROFILE:-}" ]; then
+        cp "$BANNERAMA_THUMBNAIL_PROFILE" "$appex/Contents/embedded.provisionprofile"
+        security cms -D -i "$BANNERAMA_THUMBNAIL_PROFILE" > .build/thumbnail-profile.plist
+        team="$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' .build/thumbnail-profile.plist)"
+        thumbnail_entitlements=.build/Thumbnail.entitlements
+        cp Thumbnail/Thumbnail.entitlements "$thumbnail_entitlements"
+        /usr/libexec/PlistBuddy -c "Add :com.apple.application-identifier string $team.ee.wells.bannerama.thumbnail" \
+            -c "Add :com.apple.developer.team-identifier string $team" "$thumbnail_entitlements"
+    fi
     # A file downloaded in a browser, as the profile is, carries the quarantine mark, and cp
     # copies the mark along. The store turns away a package with it inside, so clear it.
     xattr -cr "$app"
+    # the extension first: signing the app seals what is inside it
+    codesign --force --options runtime --entitlements "$thumbnail_entitlements" \
+        --sign "${BANNERAMA_SIGN_IDENTITY:--}" "$appex"
     codesign --force --options runtime --entitlements "$entitlements" \
         --sign "${BANNERAMA_SIGN_IDENTITY:--}" "$app"
     echo "built $app for the Mac App Store"
@@ -136,5 +183,8 @@ if [ "$appstore" = 1 ]; then
         echo "built .build/Bannerama.pkg, the package to send to the store"
     fi
 else
+    # Signed for this Mac alone, in the sandbox, without which the Mac will not run an
+    # extension. Tools/release.sh signs it again with the Developer ID certificate.
+    codesign --force --entitlements Thumbnail/Thumbnail.entitlements --sign - "$appex"
     echo "built $app"
 fi
