@@ -6,7 +6,7 @@ Type a line, put a picture at each end, and print it as one long strip.
 ![The Bannerama window with a Happy Birthday banner](site/img/app.png)
 
 **[Download Bannerama for Mac](https://github.com/wr/bannerama/releases/latest/download/Bannerama.dmg)** for free. Requires macOS 26 or later.
-See [Bannerama](https://bannerama.wells.ee/) for App Store availability. The iPhone and iPad versions require iOS 26 or iPadOS 26.
+Get it for iPhone and iPad on the [App Store](https://apps.apple.com/app/id6843219976). Requires iOS 26 or iPadOS 26, or later.
 
 Print wirelessly on an Apple ImageWriter II with [AirWriter](https://bannerama.wells.ee/help/#airwriter),
 on a receipt roll, or on [multiple sheets](https://bannerama.wells.ee/help/#sheets) you tape end to end. Its bitmap fonts are new homages to the Macintosh fonts of 1984.
