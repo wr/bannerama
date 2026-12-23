@@ -348,9 +348,8 @@ final class Layout {
 
     /// Draws the banner with its top-left at the origin. `forPrint` sends the pure inks.
     /// A black and white banner draws every ink in black, each as its own pattern. `dot` is the
-    /// size of the pattern's dots in inches, a quarter of a cell unless it says otherwise, and
-    /// `speck` is the size of the pixels in a tile fill's pictures.
-    func draw(in ctx: CGContext, forPrint: Bool = false, dot: CGFloat? = nil, speck: CGFloat? = nil) {
+    /// size of the pattern's dots in inches, a quarter of a cell unless it says otherwise.
+    func draw(in ctx: CGContext, forPrint: Bool = false, dot: CGFloat? = nil) {
         let mono = banner.mono
         let u = dot ?? cell / 4                            // a pattern dot
         func paint(_ ink: Ink, _ rect: CGRect) {
@@ -411,7 +410,7 @@ final class Layout {
         for L in letters {
             if mono, case .tile(let name) = banner.fill {
                 ctx.setFillColor(gray: 0, alpha: 1)
-                fillMonoTile(name, L, speck: speck, in: ctx)
+                fillMonoTile(name, L, in: ctx)
                 continue
             }
             for (c, r) in L.cells {
@@ -442,11 +441,11 @@ final class Layout {
     /// inside. The color fill's outline is a whole square of a bitmap font deep, which covers a
     /// thin stroke; in one ink that would leave every tile the same solid black.
     private func fillMonoTile(_ name: String, _ L: (x0: CGFloat, q: CGFloat, cells: [(Int, Int)], top: Int, bottom: Int, edge: Set<Int>, y: CGFloat),
-                              speck: CGFloat?, in ctx: CGContext) {
+                              in ctx: CGContext) {
         guard let art = Art.tiles[name]?.map(Array.init), let left = L.cells.map(\.0).min() else { return }
         let side = L.q * cell, n = art.count + 1
         // small enough for a picture to fit in a bitmap font's stroke, and never finer than a pattern dot
-        let p = speck ?? (BitFonts.font(banner.font) == nil ? side : max(cell / 4, min(cell, side / 8)))
+        let p = BitFonts.font(banner.font) == nil ? side : max(cell / 4, min(cell, side / 8))
         let rim = min(p, side)
         let x0 = L.x0 * cell, y0 = L.y * cell
         // the pictures start just inside each letter's own corner, so a letter looks the same wherever it is
@@ -596,16 +595,29 @@ func renderPaper(_ layout: Layout, on paper: PaperShape, ppi: CGFloat) -> CGImag
 /// In black and white the sample is `dots` pattern dots across, far coarser than on the banner:
 /// at the banner's own size the dots are smaller than a pixel here, and fill in to solid black.
 /// `px` should be a multiple of `dots`, so that every dot is whole pixels.
+/// A tile fill in black and white is a swatch of its pictures with no letter, because many
+/// fonts' strokes are too thin at this size to hold one.
 func renderSample(letter: String, font: String, fill: Fill, mono: Bool = false, px: Int, dots: Int) -> CGImage {
     let L = Layout(Banner(text: letter, font: font, fill: fill, trim: .none, left: nil, right: nil, mono: mono))
     let ctx = makeContext(width: px, height: px)
     ctx.setFillColor(Ink.paper); ctx.fill(CGRect(x: 0, y: 0, width: px, height: px))
+    if mono, case .tile(let name) = fill, let art = Art.tiles[name]?.map(Array.init) {
+        // four pictures across, each with half a clear pixel around it
+        let n = art.count + 1, p = CGFloat(px) / CGFloat(4 * n)
+        ctx.setFillColor(gray: 0, alpha: 1)
+        for j in 0..<(4 * n) {
+            for i in 0..<(4 * n) where j % n < art.count && i % n < art[j % n].count && art[j % n][i % n] != "." {
+                ctx.fill(CGRect(x: (CGFloat(i) + 0.5) * p, y: (CGFloat(j) + 0.5) * p, width: p, height: p))
+            }
+        }
+        return ctx.makeImage()!
+    }
     let s = CGFloat(px) * 0.8 / (CGFloat(L.letterRows) * L.cell)
     var x = (CGFloat(px) - L.length * s) / 2, y = CGFloat(px) * 0.1 - CGFloat(L.letterTop) * L.cell * s
     if mono { x.round(); y.round() }                       // the dots land on pixels
     ctx.translateBy(x: x, y: y)
     ctx.scaleBy(x: s, y: s)
-    L.draw(in: ctx, dot: CGFloat(px / dots) / s, speck: 2 / s)      // a tile's pictures are finer, to fit in a stroke
+    L.draw(in: ctx, dot: CGFloat(px / dots) / s)
     return ctx.makeImage()!
 }
 

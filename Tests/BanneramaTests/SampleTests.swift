@@ -18,12 +18,16 @@ final class SampleTests: XCTestCase {
                     ink(renderSample(letter: "A", font: font, fill: f, mono: true, px: 96, dots: dots))
                 }
                 let black = sample(.solid(.black)).filter { $0 }.count
-                var seen: Set<[Bool]> = []
+                var seen: [(name: String, ink: [Bool])] = []
                 for f in Fill.all where f != .solid(.black) {
                     let s = sample(f), n = s.filter { $0 }.count
                     XCTAssertGreaterThan(n, 0, "\(f.name) in \(font) is blank")
-                    XCTAssertLessThan(n, black * 19 / 20, "\(f.name) in \(font) is solid")
-                    XCTAssertTrue(seen.insert(s).inserted, "\(f.name) in \(font) looks like another fill")
+                    if case .solid = f { XCTAssertLessThan(n, black * 3 / 4, "\(f.name) in \(font) is nearly solid") }
+                    for other in seen {        // far enough apart to see, not just a stray pixel
+                        let differ = zip(s, other.ink).filter { $0 != $1 }.count
+                        XCTAssertGreaterThan(differ, black / 20, "\(f.name) in \(font) looks like \(other.name)")
+                    }
+                    seen.append((f.name, s))
                 }
             }
         }
