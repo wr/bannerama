@@ -7,17 +7,18 @@ import UniformTypeIdentifiers
 
 /// Version 1.0 kept the banner on screen in a file of the app's own and opened onto it again. The
 /// app no longer does, but after an update that file may hold someone's only copy of a banner. The
-/// Files menu offers it until it is opened once.
+/// Files menu offers it until the person deletes it: opening it does not save it anywhere else.
 enum OldBanner {
     static var url: URL {
         URL.applicationSupportDirectory.appending(path: "Current.\(BannerFile.ending)")
     }
     /// Read once a launch: the window's views are made anew at every change.
     static let found: Banner? = {
-        guard let data = try? Data(contentsOf: url), let b = try? BannerFile.open(data), !b.isBlank else { return nil }
+        guard let data = try? Data(contentsOf: url), let b = try? BannerFile.open(data),
+              b != .blank, b != Banner() else { return nil }      // nothing of the person's own in it
         return b
     }()
-    static func forget() { try? FileManager.default.removeItem(at: url) }
+    static func delete() { try? FileManager.default.removeItem(at: url) }
 }
 
 /// Put on the window: the Files menu, and what it opens.
@@ -41,7 +42,10 @@ struct BannerFiles: ViewModifier {
                         Button("Open…", systemImage: "folder") { opening = true }
                             .keyboardShortcut("o")
                         if let b = old {
-                            Button("Open Last Banner", systemImage: "clock.arrow.circlepath") { show(b); old = nil; OldBanner.forget() }
+                            Menu("Last Banner", systemImage: "clock.arrow.circlepath") {
+                                Button("Open", systemImage: "folder") { show(b) }
+                                Button("Delete", systemImage: "trash", role: .destructive) { old = nil; OldBanner.delete() }
+                            }
                         }
                         Button("Save to Files…", systemImage: "square.and.arrow.down") { saving = true }
                             .keyboardShortcut("s")
