@@ -1,27 +1,24 @@
-// Saving and opening on iPhone and iPad. The app still opens straight onto a banner, the one
-// that was there last time. The Files menu starts a new one, opens one from Files and saves
-// this one to Files; a banner file tapped in Files or Mail opens here too. Opening and New can
-// be undone like any other change, so the banner that was there is never lost.
+// Saving and opening on iPhone and iPad. The app opens straight onto a blank banner. The
+// Files menu starts a new one, opens one from Files and saves this one to Files; a banner file
+// tapped in Files or Mail opens here too. Opening and New can be undone like any other change.
+// A banner that is not saved to Files is gone once the app closes.
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The banner on screen, kept between launches.
-enum WorkingBanner {
+/// Version 1.0 kept the banner on screen in a file of the app's own and opened onto it again. The
+/// app no longer does, but after an update that file may hold someone's only copy of a banner. The
+/// Files menu offers it until the person deletes it: opening it does not save it anywhere else.
+enum OldBanner {
     static var url: URL {
         URL.applicationSupportDirectory.appending(path: "Current.\(BannerFile.ending)")
     }
-    /// The banner from last time, or a new one. BANNERAMA_TEXT and BANNERAMA_MONO, for checking,
-    /// always start a new one.
-    static func load() -> Banner {
-        if env["BANNERAMA_TEXT"] != nil || env["BANNERAMA_MONO"] != nil { return .fresh }
-        guard let data = try? Data(contentsOf: url), let b = try? BannerFile.open(data) else { return .fresh }
+    /// Read once a launch: the window's views are made anew at every change.
+    static let found: Banner? = {
+        guard let data = try? Data(contentsOf: url), let b = try? BannerFile.open(data),
+              b != .blank, b != Banner() else { return nil }      // nothing of the person's own in it
         return b
-    }
-    static func keep(_ banner: Banner) {
-        guard let data = try? BannerFile.data(for: banner) else { return }
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? data.write(to: url, options: .atomic)
-    }
+    }()
+    static func delete() { try? FileManager.default.removeItem(at: url) }
 }
 
 /// Put on the window: the Files menu, and what it opens.
@@ -32,6 +29,7 @@ struct BannerFiles: ViewModifier {
     @State private var saving = false
     @State private var exporting = false
     @State private var problem: String?
+    @State private var old = OldBanner.found
     @Environment(\.undoManager) private var undo
 
     func body(content: Content) -> some View {
@@ -43,6 +41,12 @@ struct BannerFiles: ViewModifier {
                             .keyboardShortcut("n")
                         Button("Open…", systemImage: "folder") { opening = true }
                             .keyboardShortcut("o")
+                        if let b = old {
+                            Menu("Last Banner", systemImage: "clock.arrow.circlepath") {
+                                Button("Open", systemImage: "folder") { show(b) }
+                                Button("Delete", systemImage: "trash", role: .destructive) { old = nil; OldBanner.delete() }
+                            }
+                        }
                         Button("Save to Files…", systemImage: "square.and.arrow.down") { saving = true }
                             .keyboardShortcut("s")
                         Button("Export as a Picture…", systemImage: "arrow.down.doc") { exporting = true }
@@ -67,7 +71,6 @@ struct BannerFiles: ViewModifier {
             }
             .sheet(isPresented: $exporting) { ExportSheet(banner: banner) }
             .onOpenURL { open($0) }
-            .onChange(of: banner) { WorkingBanner.keep(banner) }
             .alert("The banner could not be opened", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
                 Button("OK") { }
             } message: { Text(problem ?? "") }

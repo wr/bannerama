@@ -89,14 +89,14 @@ struct ContentView: View {
     var file: URL?                                      // where the banner is saved, once it is
     @State private var line = 0                         // the line typing goes on: 0 is the first, 1 the second
     @State private var paper: CGImage?
-    @State private var layout = Layout(Banner())
-    @State private var shape = PaperShape.fanfold(Layout(Banner()))   // the paper in the chosen printer
+    @State private var layout = Layout(.fresh)
+    @State private var shape = PaperShape.fanfold(Layout(.fresh))   // the paper in the chosen printer
     @State private var facts = (paper: "", size: "")
     @State private var scale: CGFloat = 0               // points to the inch; 0 until the window is measured
     @State private var origin = CGPoint.zero            // where the banner's top-left corner sits in the canvas
     @State private var viewSize = CGSize.zero
     @State private var watching = env["BANNERAMA_WATCH"] != nil     // Watch It Print is showing
-    @State private var caret = (env["BANNERAMA_TEXT"] ?? Banner().text).count   // typing goes in before this character
+    @State private var caret = Banner.fresh.text.count   // typing goes in before this character
     @State private var anchor: Int? = env["BANNERAMA_SELECT"].flatMap { Int($0) }   // the other end of the selection, if any
     @State private var typing = false                   // the paper has the keyboard
     @State private var printerName: String? = env["BANNERAMA_PRINTER"]             // the printer chosen in the print panel

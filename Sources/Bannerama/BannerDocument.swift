@@ -28,10 +28,13 @@ final class BannerDocument: ReferenceFileDocument {
 }
 
 extension Banner {
-    /// A new banner. BANNERAMA_TEXT and BANNERAMA_MONO set its words and ink, for checking.
+    /// Nothing on the paper: no words, no trim, no pictures.
+    static let blank = Banner(text: "", trim: .none, left: nil, right: nil)
+    /// A new banner, which is blank. For checking, BANNERAMA_TEXT gives it words, with the usual
+    /// trim and pictures, and BANNERAMA_MONO sets its ink.
     static var fresh: Banner {
-        var b = Banner(mono: env["BANNERAMA_MONO"] != nil)
-        if let t = env["BANNERAMA_TEXT"] { b.text = t }
+        var b = env["BANNERAMA_TEXT"] == nil ? blank : Banner()
+        b.mono = env["BANNERAMA_MONO"] != nil
         return b.with(env)
     }
 }
