@@ -63,6 +63,15 @@ final class BannerFileTests: XCTestCase {
         XCTAssertEqual(b, Banner(text: "Hello", font: "Impact", fill: .solid(.cyan), trim: Banner().trim, left: nil, right: "Star", mono: Banner().mono))
     }
 
+    /// The app opens onto this one, and so do New Banner and a Mac's new window.
+    func testANewBannerIsBlank() throws {
+        let b = BannerDocument().banner
+        XCTAssertTrue(b.isBlank)
+        XCTAssertEqual(b.trim, .none)
+        XCTAssertNil(b.left); XCTAssertNil(b.right)
+        XCTAssertEqual(try BannerFile.banner(from: BannerFile.data(for: b)), b)     // saved blank, opened blank
+    }
+
     func testAnEmptyBannerIsANewBanner() throws {
         XCTAssertEqual(try BannerFile.banner(from: json(#"{ "banner": {} }"#)), Banner())
     }

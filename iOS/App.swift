@@ -36,18 +36,18 @@ struct BanneramaApp: App {
 enum PaperChoice: String { case fanfold, roll, sheets, receipt }
 
 struct ContentView: View {
-    @State private var banner = WorkingBanner.load()    // the banner from last time: see Files.swift
+    @State private var banner = Banner.fresh            // blank at every launch
     @State private var history = BannerHistory()        // for Undo: see BannerUndo.swift
     @State private var line = 0                         // the line typing goes on: 0 is the first, 1 the second
     @State private var paper: CGImage?
-    @State private var layout = Layout(Banner())
-    @State private var shape = PaperShape.fanfold(Layout(Banner()))
+    @State private var layout = Layout(.fresh)
+    @State private var shape = PaperShape.fanfold(Layout(.fresh))
     @State private var facts = (paper: "", size: "")
     @State private var scale: CGFloat = 0               // points to the inch; 0 until the canvas is measured
     @State private var origin = CGPoint.zero            // where the banner's top-left corner sits in the canvas
     @State private var viewSize = CGSize.zero
     @State private var watching = env["BANNERAMA_WATCH"] != nil     // Watch It Print is showing
-    @State private var caret = (env["BANNERAMA_TEXT"] ?? Banner().text).count
+    @State private var caret = Banner.fresh.text.count
     @State private var anchor: Int?
     @State private var typing = false                   // the paper has the keyboard
     @State private var showPrint = env["BANNERAMA_PRINTPANEL"] != nil

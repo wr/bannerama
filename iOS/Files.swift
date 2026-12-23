@@ -1,28 +1,9 @@
-// Saving and opening on iPhone and iPad. The app still opens straight onto a banner, the one
-// that was there last time. The Files menu starts a new one, opens one from Files and saves
-// this one to Files; a banner file tapped in Files or Mail opens here too. Opening and New can
-// be undone like any other change, so the banner that was there is never lost.
+// Saving and opening on iPhone and iPad. The app opens straight onto a blank banner. The
+// Files menu starts a new one, opens one from Files and saves this one to Files; a banner file
+// tapped in Files or Mail opens here too. Opening and New can be undone like any other change.
+// A banner that is not saved to Files is gone once the app closes.
 import SwiftUI
 import UniformTypeIdentifiers
-
-/// The banner on screen, kept between launches.
-enum WorkingBanner {
-    static var url: URL {
-        URL.applicationSupportDirectory.appending(path: "Current.\(BannerFile.ending)")
-    }
-    /// The banner from last time, or a new one. BANNERAMA_TEXT and BANNERAMA_MONO, for checking,
-    /// always start a new one.
-    static func load() -> Banner {
-        if env["BANNERAMA_TEXT"] != nil || env["BANNERAMA_MONO"] != nil { return .fresh }
-        guard let data = try? Data(contentsOf: url), let b = try? BannerFile.open(data) else { return .fresh }
-        return b
-    }
-    static func keep(_ banner: Banner) {
-        guard let data = try? BannerFile.data(for: banner) else { return }
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? data.write(to: url, options: .atomic)
-    }
-}
 
 /// Put on the window: the Files menu, and what it opens.
 struct BannerFiles: ViewModifier {
@@ -67,7 +48,6 @@ struct BannerFiles: ViewModifier {
             }
             .sheet(isPresented: $exporting) { ExportSheet(banner: banner) }
             .onOpenURL { open($0) }
-            .onChange(of: banner) { WorkingBanner.keep(banner) }
             .alert("The banner could not be opened", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
                 Button("OK") { }
             } message: { Text(problem ?? "") }
