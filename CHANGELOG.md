@@ -12,12 +12,12 @@ app's updater shows.
 - Choose **Bannerama Help** from the Help menu on Mac and iPad.
 
 ## Improved
-- Tap the pictures and **+** spots at the ends of a banner more easily. The **+** spots now stay on the paper as your banner grows.
-- The paper stays still and centered while you type.
+- Tap the pictures and **+** spots at the ends of a banner more easily. The **+** spots now sit just inside the ends of the paper.
+- The paper stays still while you type when the whole banner is in view.
 - In B&W, each color button shows its own pattern, and letters filled with pictures are easier to tell apart.
 
 ## On iPhone and iPad
-- Save a banner to keep it, because Bannerama no longer reopens the last one. To get back the one you had open in 1.0, choose **Last Banner** from the Files menu.
+- Save a banner to keep it, because Bannerama no longer reopens the last one. If you had made a banner in 1.0, get it back by choosing **Last Banner** from the Files menu.
 
 ## v1.0
 
