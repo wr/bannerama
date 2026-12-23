@@ -5,6 +5,20 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// Version 1.0 kept the banner on screen in a file of the app's own and opened onto it again. The
+/// app no longer does, but after an update that file may hold someone's only copy of a banner. The
+/// Files menu offers it until it is opened once.
+enum OldBanner {
+    static var url: URL {
+        URL.applicationSupportDirectory.appending(path: "Current.\(BannerFile.ending)")
+    }
+    static func load() -> Banner? {
+        guard let data = try? Data(contentsOf: url), let b = try? BannerFile.open(data), !b.isBlank else { return nil }
+        return b
+    }
+    static func forget() { try? FileManager.default.removeItem(at: url) }
+}
+
 /// Put on the window: the Files menu, and what it opens.
 struct BannerFiles: ViewModifier {
     let banner: Banner
@@ -13,6 +27,7 @@ struct BannerFiles: ViewModifier {
     @State private var saving = false
     @State private var exporting = false
     @State private var problem: String?
+    @State private var old = OldBanner.load()
     @Environment(\.undoManager) private var undo
 
     func body(content: Content) -> some View {
@@ -24,6 +39,9 @@ struct BannerFiles: ViewModifier {
                             .keyboardShortcut("n")
                         Button("Open…", systemImage: "folder") { opening = true }
                             .keyboardShortcut("o")
+                        if let b = old {
+                            Button("Open Last Banner", systemImage: "clock.arrow.circlepath") { show(b); old = nil; OldBanner.forget() }
+                        }
                         Button("Save to Files…", systemImage: "square.and.arrow.down") { saving = true }
                             .keyboardShortcut("s")
                         Button("Export as a Picture…", systemImage: "arrow.down.doc") { exporting = true }
