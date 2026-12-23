@@ -425,7 +425,7 @@ struct ContentView: View {
     var fills: some View {
         HStack(spacing: 6) {
             ForEach(Fill.all, id: \.self) { f in
-                Tile(image: cached("fill \(banner.font) \(f.name) \(banner.mono)") { renderSample(letter: "A", font: banner.font, fill: f, mono: banner.mono, px: 88) },
+                Tile(image: cached("fill \(banner.font) \(f.name) \(banner.mono)") { renderSample(letter: "A", font: banner.font, fill: f, mono: banner.mono, px: 96, dots: 32) },
                      label: f.name, selected: banner.fill == f, size: 32, miss: CGSize(width: 3, height: 6)) { banner.fill = f }
             }
         }

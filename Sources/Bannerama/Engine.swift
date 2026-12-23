@@ -347,10 +347,11 @@ final class Layout {
     }
 
     /// Draws the banner with its top-left at the origin. `forPrint` sends the pure inks.
-    /// A black and white banner draws every ink in black, each as its own pattern.
-    func draw(in ctx: CGContext, forPrint: Bool = false) {
+    /// A black and white banner draws every ink in black, each as its own pattern. `dot` is the
+    /// size of the pattern's dots in inches, a quarter of a cell unless it says otherwise.
+    func draw(in ctx: CGContext, forPrint: Bool = false, dot: CGFloat? = nil) {
         let mono = banner.mono
-        let u = cell / 4                                   // a pattern dot: a quarter of a cell
+        let u = dot ?? cell / 4                            // a pattern dot
         func paint(_ ink: Ink, _ rect: CGRect) {
             guard mono else { ctx.setFillColor(ink.color(forPrint: forPrint)); ctx.fill(rect); return }
             ctx.setFillColor(gray: 0, alpha: 1)
@@ -553,14 +554,19 @@ func renderPaper(_ layout: Layout, on paper: PaperShape, ppi: CGFloat) -> CGImag
 }
 
 /// A square sample of `banner`'s letters or one picture, on paper, `px` pixels a side.
-func renderSample(letter: String, font: String, fill: Fill, mono: Bool = false, px: Int) -> CGImage {
+/// In black and white the sample is `dots` pattern dots across, far coarser than on the banner:
+/// at the banner's own size the dots are smaller than a pixel here, and fill in to solid black.
+/// `px` should be a multiple of `dots`, so that every dot is whole pixels.
+func renderSample(letter: String, font: String, fill: Fill, mono: Bool = false, px: Int, dots: Int) -> CGImage {
     let L = Layout(Banner(text: letter, font: font, fill: fill, trim: .none, left: nil, right: nil, mono: mono))
     let ctx = makeContext(width: px, height: px)
     ctx.setFillColor(Ink.paper); ctx.fill(CGRect(x: 0, y: 0, width: px, height: px))
     let s = CGFloat(px) * 0.8 / (CGFloat(L.letterRows) * L.cell)
-    ctx.translateBy(x: (CGFloat(px) - L.length * s) / 2, y: CGFloat(px) * 0.1 - CGFloat(L.letterTop) * L.cell * s)
+    var x = (CGFloat(px) - L.length * s) / 2, y = CGFloat(px) * 0.1 - CGFloat(L.letterTop) * L.cell * s
+    if mono { x.round(); y.round() }                       // the dots land on pixels
+    ctx.translateBy(x: x, y: y)
     ctx.scaleBy(x: s, y: s)
-    L.draw(in: ctx)
+    L.draw(in: ctx, dot: CGFloat(px / dots) / s)
     return ctx.makeImage()!
 }
 
