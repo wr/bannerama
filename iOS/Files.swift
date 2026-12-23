@@ -12,10 +12,11 @@ enum OldBanner {
     static var url: URL {
         URL.applicationSupportDirectory.appending(path: "Current.\(BannerFile.ending)")
     }
-    static func load() -> Banner? {
+    /// Read once a launch: the window's views are made anew at every change.
+    static let found: Banner? = {
         guard let data = try? Data(contentsOf: url), let b = try? BannerFile.open(data), !b.isBlank else { return nil }
         return b
-    }
+    }()
     static func forget() { try? FileManager.default.removeItem(at: url) }
 }
 
@@ -27,7 +28,7 @@ struct BannerFiles: ViewModifier {
     @State private var saving = false
     @State private var exporting = false
     @State private var problem: String?
-    @State private var old = OldBanner.load()
+    @State private var old = OldBanner.found
     @Environment(\.undoManager) private var undo
 
     func body(content: Content) -> some View {
