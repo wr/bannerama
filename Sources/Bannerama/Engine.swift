@@ -347,10 +347,11 @@ final class Layout {
     }
 
     /// Draws the banner with its top-left at the origin. `forPrint` sends the pure inks.
-    /// A black and white banner draws every ink in black, each as its own pattern.
-    func draw(in ctx: CGContext, forPrint: Bool = false) {
+    /// A black and white banner draws every ink in black, each as its own pattern. `dot` is the
+    /// size of the pattern's dots in inches, a quarter of a cell unless it says otherwise.
+    func draw(in ctx: CGContext, forPrint: Bool = false, dot: CGFloat? = nil) {
         let mono = banner.mono
-        let u = cell / 4                                   // a pattern dot: a quarter of a cell
+        let u = dot ?? cell / 4                            // a pattern dot
         func paint(_ ink: Ink, _ rect: CGRect) {
             guard mono else { ctx.setFillColor(ink.color(forPrint: forPrint)); ctx.fill(rect); return }
             ctx.setFillColor(gray: 0, alpha: 1)
@@ -407,6 +408,11 @@ final class Layout {
         if bits { ctx.setShouldAntialias(false) }
         defer { if bits && !forPrint { ctx.setShouldAntialias(true) } }
         for L in letters {
+            if mono, case .tile(let name) = banner.fill {
+                ctx.setFillColor(gray: 0, alpha: 1)
+                fillMonoTile(name, L, in: ctx)
+                continue
+            }
             for (c, r) in L.cells {
                 let side = L.q * cell
                 let rect = CGRect(x: L.x0 * cell + CGFloat(c) * side, y: L.y * cell + CGFloat(r) * side, width: side, height: side)
@@ -420,12 +426,45 @@ final class Layout {
                     // A solid outline keeps the letter's shape; the pattern fills the inside,
                     // repeating across the whole banner, two cells to a pattern pixel.
                     guard let art = Art.tiles[name] else { continue }
-                    if L.edge.contains(c &* 4096 &+ r) { paint(mono ? .black : Art.tileOutline[name] ?? .black, rect); continue }
+                    if L.edge.contains(c &* 4096 &+ r) { paint(Art.tileOutline[name] ?? .black, rect); continue }
                     let n = art.count + 1
                     let i = outline ? ((Int((L.x0 / L.q).rounded()) + c) / 2) % n : (Int((L.x0 / L.q).rounded()) + c) % n
                     let j = outline ? (r / 2) % n : r % n
                     guard j < art.count, i < art[j].count, let ink = Art.ink(Array(art[j])[i]) else { continue }
                     paint(ink, rect)
+                }
+            }
+        }
+    }
+
+    /// One letter of a tile fill in black and white: a thin outline with small solid pictures
+    /// inside. The color fill's outline is a whole square of a bitmap font deep, which covers a
+    /// thin stroke; in one ink that would leave every tile the same solid black.
+    private func fillMonoTile(_ name: String, _ L: (x0: CGFloat, q: CGFloat, cells: [(Int, Int)], top: Int, bottom: Int, edge: Set<Int>, y: CGFloat),
+                              in ctx: CGContext) {
+        guard let art = Art.tiles[name]?.map(Array.init), let left = L.cells.map(\.0).min() else { return }
+        let side = L.q * cell, n = art.count + 1
+        // small enough for a picture to fit in a bitmap font's stroke, and never finer than a pattern dot
+        let p = BitFonts.font(banner.font) == nil ? side : max(cell / 4, min(cell, side / 8))
+        let rim = min(p, side)
+        let x0 = L.x0 * cell, y0 = L.y * cell
+        // the pictures start just inside each letter's own corner, so a letter looks the same wherever it is
+        let px = x0 + CGFloat(left) * side + rim, py = y0 + CGFloat(L.top) * side + rim
+        let inside = Set(L.cells.map { $0.0 &* 4096 &+ $0.1 })
+        for (c, r) in L.cells {
+            let rect = CGRect(x: x0 + CGFloat(c) * side, y: y0 + CGFloat(r) * side, width: side, height: side)
+            for j in Int(floor((rect.minY - py) / p + 0.001))..<Int(ceil((rect.maxY - py) / p - 0.001)) {
+                for i in Int(floor((rect.minX - px) / p + 0.001))..<Int(ceil((rect.maxX - px) / p - 0.001)) {
+                    let a = ((i % n) + n) % n, b = ((j % n) + n) % n
+                    guard b < art.count, a < art[b].count, art[b][a] != "." else { continue }
+                    ctx.fill(CGRect(x: px + CGFloat(i) * p, y: py + CGFloat(j) * p, width: p, height: p).intersection(rect))
+                }
+            }
+            // the outline, along each side and corner that has no ink beyond it
+            for dx in -1...1 {
+                for dy in -1...1 where (dx != 0 || dy != 0) && !inside.contains((c + dx) &* 4096 &+ (r + dy)) {
+                    ctx.fill(CGRect(x: dx > 0 ? rect.maxX - rim : rect.minX, y: dy > 0 ? rect.maxY - rim : rect.minY,
+                                    width: dx == 0 ? side : rim, height: dy == 0 ? side : rim))
                 }
             }
         }
@@ -553,14 +592,32 @@ func renderPaper(_ layout: Layout, on paper: PaperShape, ppi: CGFloat) -> CGImag
 }
 
 /// A square sample of `banner`'s letters or one picture, on paper, `px` pixels a side.
-func renderSample(letter: String, font: String, fill: Fill, mono: Bool = false, px: Int) -> CGImage {
+/// In black and white the sample is `dots` pattern dots across, far coarser than on the banner:
+/// at the banner's own size the dots are smaller than a pixel here, and fill in to solid black.
+/// `px` should be a multiple of `dots`, so that every dot is whole pixels.
+/// A tile fill in black and white is a swatch of its pictures with no letter, because many
+/// fonts' strokes are too thin at this size to hold one.
+func renderSample(letter: String, font: String, fill: Fill, mono: Bool = false, px: Int, dots: Int) -> CGImage {
     let L = Layout(Banner(text: letter, font: font, fill: fill, trim: .none, left: nil, right: nil, mono: mono))
     let ctx = makeContext(width: px, height: px)
     ctx.setFillColor(Ink.paper); ctx.fill(CGRect(x: 0, y: 0, width: px, height: px))
+    if mono, case .tile(let name) = fill, let art = Art.tiles[name]?.map(Array.init) {
+        // four pictures across, each with half a clear pixel around it
+        let n = art.count + 1, p = CGFloat(px) / CGFloat(4 * n)
+        ctx.setFillColor(gray: 0, alpha: 1)
+        for j in 0..<(4 * n) {
+            for i in 0..<(4 * n) where j % n < art.count && i % n < art[j % n].count && art[j % n][i % n] != "." {
+                ctx.fill(CGRect(x: (CGFloat(i) + 0.5) * p, y: (CGFloat(j) + 0.5) * p, width: p, height: p))
+            }
+        }
+        return ctx.makeImage()!
+    }
     let s = CGFloat(px) * 0.8 / (CGFloat(L.letterRows) * L.cell)
-    ctx.translateBy(x: (CGFloat(px) - L.length * s) / 2, y: CGFloat(px) * 0.1 - CGFloat(L.letterTop) * L.cell * s)
+    var x = (CGFloat(px) - L.length * s) / 2, y = CGFloat(px) * 0.1 - CGFloat(L.letterTop) * L.cell * s
+    if mono { x.round(); y.round() }                       // the dots land on pixels
+    ctx.translateBy(x: x, y: y)
     ctx.scaleBy(x: s, y: s)
-    L.draw(in: ctx)
+    L.draw(in: ctx, dot: CGFloat(px / dots) / s)
     return ctx.makeImage()!
 }
 
