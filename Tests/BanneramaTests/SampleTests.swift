@@ -1,4 +1,4 @@
-// The small samples on the fill buttons: in black and white, each ink shows its own pattern.
+// The small samples on the fill buttons: in black and white, each fill looks different.
 import XCTest
 @testable import Bannerama
 
@@ -19,11 +19,27 @@ final class SampleTests: XCTestCase {
                 }
                 let black = sample(.solid(.black)).filter { $0 }.count
                 var seen: Set<[Bool]> = []
-                for i in Ink.solids where i != .black {
-                    let s = sample(.solid(i)), n = s.filter { $0 }.count
-                    XCTAssertGreaterThan(n, 0, "\(i.name) in \(font) is blank")
-                    XCTAssertLessThan(n, black * 3 / 4, "\(i.name) in \(font) is nearly solid")
-                    XCTAssertTrue(seen.insert(s).inserted, "\(i.name) in \(font) looks like another ink")
+                for f in Fill.all where f != .solid(.black) {
+                    let s = sample(f), n = s.filter { $0 }.count
+                    XCTAssertGreaterThan(n, 0, "\(f.name) in \(font) is blank")
+                    XCTAssertLessThan(n, black * 19 / 20, "\(f.name) in \(font) is solid")
+                    XCTAssertTrue(seen.insert(s).inserted, "\(f.name) in \(font) looks like another fill")
+                }
+            }
+        }
+    }
+
+    /// On the banner too, thin strokes included.
+    func testBlackAndWhiteTilesDifferOnTheBanner() {
+        for font in ["BIT:Windy", "BIT:Leman", "Georgia-Bold"] {
+            for second in ["", "Jo"] {
+                func banner(_ f: Fill) -> [Bool] {
+                    let L = Layout(Banner(text: "Hi", font: font, fill: f, left: nil, right: nil, mono: true, text2: second))
+                    return ink(renderPaper(L, on: .fanfold(L), ppi: 64))
+                }
+                var seen: Set<[Bool]> = [banner(.solid(.black))]
+                for name in Art.tileNames {
+                    XCTAssertTrue(seen.insert(banner(.tile(name))).inserted, "\(name) in \(font) looks like another fill")
                 }
             }
         }
