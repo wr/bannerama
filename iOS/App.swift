@@ -40,6 +40,7 @@ struct ContentView: View {
     @State private var history = BannerHistory()        // for Undo: see BannerUndo.swift
     @State private var line = 0                         // the line typing goes on: 0 is the first, 1 the second
     @State private var paper: CGImage?
+    @State private var shown: Banner?                   // the banner drawn on that paper
     @State private var layout = Layout(.fresh)
     @State private var shape = PaperShape.fanfold(Layout(.fresh))
     @State private var facts = (paper: "", size: "")
@@ -117,7 +118,7 @@ struct ContentView: View {
             // a wide screen has room for the whole sheet; a half-height one there is a cramped glass card
             .presentationDetents(room == .regular ? [.large] : [.medium, .large])
         }
-        .onChange(of: banner, initial: true) { refresh() }
+        .onChange(of: banner, initial: true) { if shown != banner { refresh() } }    // typing has drawn it already: see `take`
         .modifier(BannerUndo(banner: $banner, caret: $caret, anchor: $anchor, history: history))
         .modifier(BannerFiles(banner: banner) { b in anchor = nil; caret = b.text.count; banner = b; refresh(whole: true) })
         .onChange(of: choice) { refresh(whole: true) }
@@ -210,6 +211,7 @@ struct ContentView: View {
         withAnimation(scale > 0 && new.kind == old.kind ? .paper : nil) {
             layout = L
             shape = new
+            shown = banner
             // 8 pixels to a cell, so cell edges land on pixels; half that for a banner too long to draw at once
             let drawn = new.withSpare
             paper = renderPaper(L, on: drawn, ppi: drawn.length * 64 > 16000 ? 32 : 64)
@@ -323,7 +325,9 @@ struct ContentView: View {
     var typed: Typing { Typing(text: banner[line], caret: caret, anchor: anchor) }
     func take(_ t: Typing) {
         anchor = t.anchor; caret = t.caret
-        if banner[line] != t.text { banner[line] = t.text }
+        guard banner[line] != t.text else { return }
+        banner[line] = t.text
+        refresh()           // now, not in onChange, which SwiftUI can skip when two letters land in one frame
     }
 
     /// A second line with nothing typed on it goes away when the typing stops.
