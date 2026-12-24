@@ -6,6 +6,67 @@
     <description>Bannerama updates</description>
     <language>en</language>
     <item>
+      <title>Bannerama 1.1</title>
+      <pubDate>Thu, 24 Dec 2026 03:29:03 +0000</pubDate>
+      <sparkle:shortVersionString>1.1</sparkle:shortVersionString>
+      <sparkle:version>55</sparkle:version>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description>&lt;!DOCTYPE html&gt;
+&lt;html lang="en" dir="ltr"&gt;
+&lt;head&gt;
+&lt;meta charset="utf-8"&gt;
+&lt;title&gt;Bannerama 1.1&lt;/title&gt;
+&lt;style&gt;
+:root { color-scheme: light dark; }
+body {
+  font: -apple-system-body, -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 16px 18px;
+  color: #1d1d1f;
+  background: transparent;
+}
+h1 { font-size: 17px; margin: 0 0 8px; }
+h2 { font-size: 15px; margin: 16px 0 6px; }
+h3 { font-size: 13px; margin: 12px 0 4px; }
+p { margin: 6px 0; }
+ul { margin: 6px 0; padding-left: 20px; }
+li { margin: 3px 0; }
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  background: rgba(0, 0, 0, 0.06);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+a { color: #0a7aff; }
+@media (prefers-color-scheme: dark) {
+  body { color: #f5f5f7; }
+  code { background: rgba(255, 255, 255, 0.12); }
+  a { color: #4aa3ff; }
+}
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;p&gt;This version is for the Mac.&lt;/p&gt;
+&lt;h2&gt;New&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;See each saved banner as its file's icon in Finder. If icons still look plain after updating, log out and back in.&lt;/li&gt;
+&lt;li&gt;Start with a blank banner each time you open Bannerama. &lt;strong&gt;Happy Birthday&lt;/strong&gt; is still in &lt;strong&gt;Ready-Made Banners&lt;/strong&gt;.&lt;/li&gt;
+&lt;li&gt;Choose &lt;strong&gt;Bannerama Help&lt;/strong&gt; from the Help menu.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Improved&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Click the pictures and &lt;strong&gt;+&lt;/strong&gt; spots at the ends of a banner more easily. The &lt;strong&gt;+&lt;/strong&gt; spots now sit just inside the ends of the paper.&lt;/li&gt;
+&lt;li&gt;The paper stays still while you type when the whole banner is in view.&lt;/li&gt;
+&lt;li&gt;In B&amp;amp;W, each color button shows its own pattern, and letters filled with pictures are easier to tell apart.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+</description>
+      <enclosure url="https://github.com/wr/bannerama/releases/download/v1.1/Bannerama.dmg" type="application/octet-stream" length="3522737" sparkle:edSignature="wczu+VZcnPDDKdFdyPtDIAArTkAUTer9rY1SAhloEo0ne6FTWviYO7brpF8q+ce50rueUVpG3lvN+XF3xo2iAA==" />
+    </item>
+    <item>
       <title>Bannerama 1.0</title>
       <pubDate>Sat, 05 Dec 2026 14:14:17 +0000</pubDate>
       <sparkle:shortVersionString>1.0</sparkle:shortVersionString>
