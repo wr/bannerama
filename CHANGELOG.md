@@ -7,7 +7,7 @@ app's updater shows.
 ## v1.1
 
 ## New
-- See each saved banner as its file's icon in Finder and Files.
+- See each saved banner as its file's icon in Finder and Files. If icons still look plain on your Mac after updating, log out and back in.
 - Start with a blank banner each time you open Bannerama. **Happy Birthday** is still in **Ready-Made Banners**.
 - Choose **Bannerama Help** from the Help menu on Mac and iPad.
 
