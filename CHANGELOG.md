@@ -13,11 +13,12 @@ app's updater shows.
 
 ## Improved
 - Tap the pictures and **+** spots at the ends of a banner more easily. The **+** spots now sit just inside the ends of the paper.
-- The paper stays still while you type when the whole banner is in view.
+- The paper stays still while you type when the whole banner is in view, and keeps up when you type fast.
 - In B&W, each color button shows its own pattern, and letters filled with pictures are easier to tell apart.
 
 ## On iPhone and iPad
 - Save a banner to keep it, because Bannerama no longer reopens the last one. If you had made a banner in 1.0, get it back by choosing **Last Banner** from the Files menu.
+- The Delete key on a keyboard now removes the letter before the cursor.
 
 ## v1.0
 

@@ -40,7 +40,7 @@ struct ContentView: View {
     @State private var history = BannerHistory()        // for Undo: see BannerUndo.swift
     @State private var line = 0                         // the line typing goes on: 0 is the first, 1 the second
     @State private var paper: CGImage?
-    @State private var shown: Banner?                   // the banner drawn on that paper
+    @State private var shown: Drawn?                    // what is drawn on that paper
     @State private var layout = Layout(.fresh)
     @State private var shape = PaperShape.fanfold(Layout(.fresh))
     @State private var facts = (paper: "", size: "")
@@ -118,7 +118,7 @@ struct ContentView: View {
             // a wide screen has room for the whole sheet; a half-height one there is a cramped glass card
             .presentationDetents(room == .regular ? [.large] : [.medium, .large])
         }
-        .onChange(of: banner, initial: true) { if shown != banner { refresh() } }    // typing has drawn it already: see `take`
+        .onChange(of: banner, initial: true) { if shown != wanted { refresh() } }    // typing has drawn it already: see `take`
         .modifier(BannerUndo(banner: $banner, caret: $caret, anchor: $anchor, history: history))
         .modifier(BannerFiles(banner: banner) { b in anchor = nil; caret = b.text.count; banner = b; refresh(whole: true) })
         .onChange(of: choice) { refresh(whole: true) }
@@ -198,6 +198,9 @@ struct ContentView: View {
         refresh(whole: true)
     }
 
+    /// What the paper should show now.
+    var wanted: Drawn { Drawn(banner: banner, open: line == 1) }
+
     /// Lays the banner out again and redraws it on its paper. With `whole` it then shows all of
     /// the paper; without, the view follows the paper as it grows and shrinks.
     func refresh(whole: Bool = false) {
@@ -211,7 +214,7 @@ struct ContentView: View {
         withAnimation(scale > 0 && new.kind == old.kind ? .paper : nil) {
             layout = L
             shape = new
-            shown = banner
+            shown = wanted
             // 8 pixels to a cell, so cell edges land on pixels; half that for a banner too long to draw at once
             let drawn = new.withSpare
             paper = renderPaper(L, on: drawn, ppi: drawn.length * 64 > 16000 ? 32 : 64)
