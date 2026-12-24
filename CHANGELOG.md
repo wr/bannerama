@@ -6,19 +6,17 @@ app's updater shows.
 
 ## v1.1
 
+This version is for the Mac.
+
 ## New
-- See each saved banner as its file's icon in Finder and Files. If icons still look plain on your Mac after updating, log out and back in.
+- See each saved banner as its file's icon in Finder. If icons still look plain after updating, log out and back in.
 - Start with a blank banner each time you open Bannerama. **Happy Birthday** is still in **Ready-Made Banners**.
-- Choose **Bannerama Help** from the Help menu on Mac and iPad.
+- Choose **Bannerama Help** from the Help menu.
 
 ## Improved
-- Tap the pictures and **+** spots at the ends of a banner more easily. The **+** spots now sit just inside the ends of the paper.
+- Click the pictures and **+** spots at the ends of a banner more easily. The **+** spots now sit just inside the ends of the paper.
 - The paper stays still while you type when the whole banner is in view.
 - In B&W, each color button shows its own pattern, and letters filled with pictures are easier to tell apart.
-
-## On iPhone and iPad
-- Save a banner to keep it, because Bannerama no longer reopens the last one. If you had made a banner in 1.0, get it back by choosing **Last Banner** from the Files menu.
-- The Delete key on a keyboard now removes the letter before the cursor.
 
 ## v1.0
 
