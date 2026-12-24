@@ -118,7 +118,7 @@ struct ContentView: View {
             // a wide screen has room for the whole sheet; a half-height one there is a cramped glass card
             .presentationDetents(room == .regular ? [.large] : [.medium, .large])
         }
-        .onChange(of: banner, initial: true) { if shown != wanted { refresh() } }    // typing has drawn it already: see `take`
+        .onChange(of: banner, initial: true) { refresh() }
         .modifier(BannerUndo(banner: $banner, caret: $caret, anchor: $anchor, history: history))
         .modifier(BannerFiles(banner: banner) { b in anchor = nil; caret = b.text.count; banner = b; refresh(whole: true) })
         .onChange(of: choice) { refresh(whole: true) }
@@ -330,7 +330,9 @@ struct ContentView: View {
         anchor = t.anchor; caret = t.caret
         guard banner[line] != t.text else { return }
         banner[line] = t.text
-        refresh()           // now, not in onChange, which SwiftUI can skip when two letters land in one frame
+        // onChange draws it, but SwiftUI can skip that when two letters land in one frame. So look again
+        // a moment later. Drawing here instead would make SwiftUI skip the other watchers of the banner.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { if shown != wanted { refresh() } }
     }
 
     /// A second line with nothing typed on it goes away when the typing stops.

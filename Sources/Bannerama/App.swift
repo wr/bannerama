@@ -193,7 +193,7 @@ struct ContentView: View {
             }
         }
         .onChange(of: banner, initial: true) { BannerExport.front = banner }   // for the menu bar's commands
-        .onChange(of: banner, initial: true) { if shown != wanted { refresh() } }    // typing has drawn it already: see `take`
+        .onChange(of: banner, initial: true) { refresh() }
         .modifier(BannerUndo(banner: $banner, caret: $caret, anchor: $anchor, history: history))
         .onChange(of: printerName) {
             // a printer with no color switches the banner to black and white, and a color one
@@ -345,7 +345,10 @@ struct ContentView: View {
         anchor = t.anchor; caret = t.caret
         guard banner[line] != t.text else { return }
         banner[line] = t.text
-        refresh()           // now, not in onChange, which SwiftUI can skip when two letters land in one frame
+        BannerExport.front = banner     // the menu bar's commands must not miss a letter either
+        // onChange draws it, but SwiftUI can skip that when two letters land in one frame. So look again
+        // a moment later. Drawing here instead would make SwiftUI skip the other watchers of the banner.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { if shown != wanted { refresh() } }
     }
 
     func insert(_ s: String) {
