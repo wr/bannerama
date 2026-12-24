@@ -2,12 +2,6 @@
 // the choosers, the picture gallery, what sits on the paper and the desk under it.
 import SwiftUI
 
-/// What a window has drawn on its paper: the banner, and whether its second line was open for typing.
-struct Drawn: Equatable {
-    let banner: Banner
-    let open: Bool
-}
-
 // MARK: pictures of things, cached
 
 @MainActor var sampleCache: [String: CGImage] = [:]

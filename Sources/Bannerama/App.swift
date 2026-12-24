@@ -89,7 +89,6 @@ struct ContentView: View {
     var file: URL?                                      // where the banner is saved, once it is
     @State private var line = 0                         // the line typing goes on: 0 is the first, 1 the second
     @State private var paper: CGImage?
-    @State private var shown: Drawn?                    // what is drawn on that paper
     @State private var layout = Layout(.fresh)
     @State private var shape = PaperShape.fanfold(Layout(.fresh))   // the paper in the chosen printer
     @State private var facts = (paper: "", size: "")
@@ -228,9 +227,6 @@ struct ContentView: View {
     /// The file's name once the banner is saved; until then, its words.
     var name: String { file?.deletingPathExtension().lastPathComponent ?? (banner.isBlank ? "New Banner" : banner.title) }
 
-    /// What the paper should show now.
-    var wanted: Drawn { Drawn(banner: banner, open: line == 1) }
-
     /// Lays the banner out again and redraws it on the chosen printer's paper. With `whole` it
     /// then shows all of the paper; without, the view follows the paper as it grows and shrinks.
     func refresh(whole: Bool = false) {
@@ -244,7 +240,6 @@ struct ContentView: View {
         withAnimation(scale > 0 && new.kind == old.kind ? .paper : nil) {
             layout = L
             shape = new
-            shown = wanted
             paper = renderPaper(L, on: new.withSpare, ppi: 64)       // 8 pixels to a cell, so cell edges land on pixels
             if whole { fit() } else if new != old { follow(old, in: viewSize) }
         }
@@ -343,12 +338,7 @@ struct ContentView: View {
     var typed: Typing { Typing(text: banner[line], caret: caret, anchor: anchor) }
     func take(_ t: Typing) {
         anchor = t.anchor; caret = t.caret
-        guard banner[line] != t.text else { return }
-        banner[line] = t.text
-        BannerExport.front = banner     // the menu bar's commands must not miss a letter either
-        // onChange draws it, but SwiftUI can skip that when two letters land in one frame. So look again
-        // a moment later. Drawing here instead would make SwiftUI skip the other watchers of the banner.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { if shown != wanted { refresh() } }
+        if banner[line] != t.text { banner[line] = t.text }
     }
 
     func insert(_ s: String) {

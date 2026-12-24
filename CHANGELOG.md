@@ -13,7 +13,7 @@ app's updater shows.
 
 ## Improved
 - Tap the pictures and **+** spots at the ends of a banner more easily. The **+** spots now sit just inside the ends of the paper.
-- The paper stays still while you type when the whole banner is in view, and keeps up when you type fast.
+- The paper stays still while you type when the whole banner is in view.
 - In B&W, each color button shows its own pattern, and letters filled with pictures are easier to tell apart.
 
 ## On iPhone and iPad
