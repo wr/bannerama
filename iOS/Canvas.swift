@@ -94,6 +94,7 @@ struct TypingSurface: UIViewRepresentable {
         }
 
         // a keyboard's arrows and deletes, which a view that only takes keys does not get by itself
+        // (plain Delete is not here: it comes to deleteBackward. UIKeyCommand.inputDelete is that key, not Forward Delete.)
         private static let keys: [(input: String, flags: UIKeyModifierFlags, command: String)] = {
             var keys: [(String, UIKeyModifierFlags, String)] = []
             for (input, side, end) in [(UIKeyCommand.inputLeftArrow, "Left", "Beginning"), (UIKeyCommand.inputRightArrow, "Right", "End")] {
@@ -107,7 +108,7 @@ struct TypingSurface: UIViewRepresentable {
                      (UIKeyCommand.inputUpArrow, .shift, "moveUpAndModifySelection:"),
                      (UIKeyCommand.inputDownArrow, .shift, "moveDownAndModifySelection:"),
                      ("\u{8}", .alternate, "deleteWordBackward:"), ("\u{8}", .command, "deleteToBeginningOfLine:"),
-                     (UIKeyCommand.inputDelete, [], "deleteForward:"), (UIKeyCommand.inputEscape, [], "done")]
+                     ("\u{7F}", [], "deleteForward:"), (UIKeyCommand.inputEscape, [], "done")]
             return keys
         }()
         override var keyCommands: [UIKeyCommand]? {
